@@ -61,15 +61,15 @@ export const SKILLS = Object.fromEntries([
   S('quake', 'Землетрясение', '🌋', 14, 'Земля вокруг дрожит 5 секунд и бьёт всех', { kind: 'aura', dt: 'phys', tags: ['area', 'melee'], mul: 1.1, r: 210, dur: 5, tick: .4, cost: 45, cd: 28 }, [
     ['Магма', 'Урон огнём, поджигает', { dt: 'fire', burn: .5, mul: 1.3 }], ['Долгий гнев', 'Вдвое дольше', { dur: 10 }], ['Зыбучая земля', 'Замедляет врагов', { slow: 1.5, r: 260 }]]),
   // Маг
-  S('fireball', 'Огненный шар', '🔥', 1, 'Взрывается при попадании', { kind: 'proj', dt: 'fire', tags: ['proj', 'area'], mul: 1.9, speed: 400, life: 1.3, size: 13, n1: 1, spread: .28, boom: 95, burn: .3, look: 1, cost: 20, cd: 1.1 }, [
-    ['Тройной шар', 'Три шара слабее', { n1: 3, mul: 1.05 }], ['Великий взрыв', 'Огромный радиус', { boom: 165, size: 20 }], ['Напалм', 'Оставляет горящую землю', { ground: 3 }]]),
-  S('nova', 'Ледяная волна', '❄️', 2, 'Замораживает всех вокруг', { kind: 'nova', dt: 'cold', tags: ['area'], mul: 1.4, r: 175, freeze: 1.3, cost: 26, cd: 6 }, [
+  S('fireball', 'Огненный шар', '🔥', 1, 'Взрывается при попадании', { kind: 'proj', dt: 'fire', tags: ['proj', 'area'], mul: 1.6, speed: 400, life: 1.3, size: 13, n1: 1, spread: .28, boom: 95, burn: .3, look: 1, cost: 20, cd: 1.1 }, [
+    ['Тройной шар', 'Три шара слабее', { n1: 3, mul: .9 }], ['Великий взрыв', 'Огромный радиус', { boom: 165, size: 20 }], ['Напалм', 'Оставляет горящую землю', { ground: 3 }]]),
+  S('nova', 'Ледяная волна', '❄️', 2, 'Замораживает всех вокруг', { kind: 'nova', dt: 'cold', tags: ['area'], mul: 1.2, r: 175, freeze: 1.3, cost: 26, cd: 6 }, [
     ['Глубокий холод', 'Заморозка вдвое дольше', { freeze: 2.6 }], ['Двойная волна', 'Вторая волна через полсекунды', { again: 1 }], ['Ледяной доспех', 'Броня +80% на 6 с', { selfBuff: ['armor', .8, 6] }]]),
-  S('chain', 'Цепная молния', '⚡', 4, 'Перескакивает между врагами', { kind: 'chain', dt: 'light', tags: [], mul: 1.35, jumps: 5, range: 360, hop: 210, shock: .25, cost: 17, cd: .7 }, [
-    ['Длинная цепь', 'Вдвое больше прыжков', { jumps: 10 }], ['Перегрузка', 'Всегда шок', { shock: 1 }], ['Копьё молнии', 'Две цели, но сильно', { jumps: 1, mul: 3.1 }]]),
+  S('chain', 'Цепная молния', '⚡', 4, 'Перескакивает между врагами', { kind: 'chain', dt: 'light', tags: [], mul: 1.1, jumps: 5, range: 360, hop: 210, shock: .25, cost: 17, cd: .7 }, [
+    ['Длинная цепь', 'Вдвое больше прыжков', { jumps: 10 }], ['Перегрузка', 'Всегда шок', { shock: 1 }], ['Копьё молнии', 'Две цели, но сильно', { jumps: 1, mul: 2.6 }]]),
   S('orb', 'Ледяная сфера', '🔮', 7, 'Медленная сфера рассыпает ледяные осколки', { kind: 'proj', dt: 'cold', tags: ['proj'], mul: .7, speed: 130, life: 2.6, size: 17, pierce: 99, shards: .11, n1: 1, spread: .5, look: 5, cost: 34, cd: 5 }, [
     ['Две сферы', 'Две сферы веером', { n1: 2, mul: .5 }], ['Метель', 'Осколков больше', { shards: .065 }], ['Грозовая сфера', 'Молния и шок', { dt: 'light', shock: .3, look: 2 }]]),
-  S('meteor', 'Метеор', '☄️', 10, 'Падает с задержкой и сжигает всё', { kind: 'drop', dt: 'fire', tags: ['area'], mul: 5, r: 135, delay: .85, range: 480, burn: 1, ground: 3, cost: 38, cd: 7 }, [
+  S('meteor', 'Метеор', '☄️', 10, 'Падает с задержкой и сжигает всё', { kind: 'drop', dt: 'fire', tags: ['area'], mul: 4.3, r: 135, delay: .85, range: 480, burn: 1, ground: 3, cost: 38, cd: 7 }, [
     ['Метеоритный дождь', 'Пять малых метеоров', { count: 5, mul: 1.7, r: 95 }], ['Комета', 'Холод, заморозка', { dt: 'cold', freeze: 2, ground: 0 }], ['Ударная волна', 'Оглушает на 1.5 с', { stun: 1.5, r: 165 }]]),
   S('tempest', 'Буря', '🌩️', 14, 'Молнии бьют врагов вокруг 8 секунд', { kind: 'aura', strike: 3, dt: 'light', tags: ['area'], mul: 1.3, r: 330, dur: 8, tick: .35, shock: .3, cost: 45, cd: 28 }, [
     ['Гнев небес', 'Больше молний', { strike: 5 }], ['Огненная буря', 'Огонь вместо молний', { dt: 'fire', burn: .5, mul: 1.6 }], ['Долгая буря', 'Длится 14 секунд', { dur: 14 }]]),
@@ -90,12 +90,12 @@ export const SKILLS = Object.fromEntries([
 export const RUNE_LEVELS = [2, 6, 11]; // через сколько уровней после умения открываются руны
 
 export const CLASSES = {
-  warrior: { n: 'Воин', d: 'Ближний бой, много здоровья. Ярость копится ударами.', res: 'Ярость', color: '#d9583f', resColor: '#d9583f', hp: 130, armor: 14, resMax: 100, resRegen: 0, gain: 8, sector: 4, start: { melee: .1, leech: .01 },
+  warrior: { n: 'Воин', d: 'Ближний бой, много здоровья, получает на 35% меньше урона. Ярость копится ударами.', take: .65, res: 'Ярость', color: '#d9583f', resColor: '#d9583f', hp: 140, armor: 16, resMax: 100, resRegen: 0, gain: 8, sector: 4, start: { melee: .1, leech: .01 },
     basic: { n: 'Удар мечом', kind: 'cone', dt: 'phys', tags: ['melee'], mul: 1.25, r: 88, arc: 1.15, rate: 1.55, range: 80 }, skills: ['whirl', 'leap', 'rift', 'shout', 'axe', 'quake'] },
   mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Хрупкий.', res: 'Мана', color: '#5b8def', resColor: '#4b7be0', hp: 90, armor: 5, resMax: 100, resRegen: 5.5, gain: 1, sector: 0, start: { area: .1, manaR: .1 },
-    basic: { n: 'Искра', kind: 'proj', dt: 'fire', tags: ['proj'], mul: .95, speed: 460, life: .9, size: 8, n1: 1, spread: .14, look: 1, rate: 1.6, range: 380 }, skills: ['fireball', 'nova', 'chain', 'orb', 'meteor', 'tempest'] },
+    basic: { n: 'Искра', kind: 'proj', dt: 'fire', tags: ['proj'], mul: .8, speed: 460, life: .9, size: 8, n1: 1, spread: .14, look: 1, rate: 1.6, range: 380 }, skills: ['fireball', 'nova', 'chain', 'orb', 'meteor', 'tempest'] },
   ranger: { n: 'Охотница', d: 'Стрелы, ловушки и скорость. Бьёт издалека.', res: 'Энергия', color: '#5fb562', resColor: '#d8b23c', hp: 100, armor: 8, resMax: 100, resRegen: 5.5, gain: 2, sector: 2, start: { proj: .1, ms: .03 },
-    basic: { n: 'Выстрел', kind: 'proj', dt: 'phys', tags: ['proj'], mul: .85, speed: 640, life: .72, size: 6, n1: 1, spread: .12, look: 3, rate: 1.95, range: 420 }, skills: ['multi', 'rain', 'glaive', 'trap', 'frost', 'focus'] },
+    basic: { n: 'Выстрел', kind: 'proj', dt: 'phys', tags: ['proj'], mul: .78, speed: 640, life: .72, size: 6, n1: 1, spread: .12, look: 3, rate: 1.95, range: 420 }, skills: ['multi', 'rain', 'glaive', 'trap', 'frost', 'focus'] },
 };
 
 // ai: walk — ближний бой, shoot — стрелок, bomb — взрыв, slam — удар по площади, sham — шаман
@@ -126,6 +126,6 @@ export const BIOMES = [
 export const biomeOf = (depth) => BIOMES[Math.floor((depth - 1) / 5) % BIOMES.length];
 export const isBossDepth = (d) => d % 5 === 0;
 export const mobHp = (d) => 24 * 1.165 ** (d - 1) * Math.min(2, 1 + d * .13);
-export const mobDmg = (d) => 8 * 1.105 ** (d - 1) * Math.min(3, .65 + d * .28);
+export const mobDmg = (d) => 8 * 1.105 ** (d - 1) * Math.min(3, .74 + d * .21);
 export const mobXp = (d) => 5 * d ** 1.3;
 export const xpNeed = (l) => Math.round(60 * l ** 1.7);

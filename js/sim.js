@@ -137,7 +137,7 @@ export class Sim {
   // ───── урон по игрокам
   hurt(p, v, dt, src) {
     if (p.down || p.inv > 0) return; const t = p.t, w = p.s.pw; if (Math.random() < p.s.dodge + (p.bt?.dodge || 0)) { this.fx.push(['t', R(p.x), R(p.y - 24), 'мимо']); return; }
-    v *= rnd(1.1, .9); if (dt === 'phys') { const a = p.s.armor * (1 + (p.bt?.armor || 0)); v *= 1 - Math.min(.8, a / (a + 7 * v)); } else v *= 1 - p.s.res; if (w.statue && p.still > 1) v *= .8;
+    v *= rnd(1.1, .9) * (CLASSES[p.cls].take || 1); if (dt === 'phys') { const a = p.s.armor * (1 + (p.bt?.armor || 0)); v *= 1 - Math.min(.8, a / (a + 7 * v)); } else v *= 1 - p.s.res; if (w.statue && p.still > 1) v *= .8;
     if (w.manashield) { const m = Math.min(p.res * p.s.maxHp / 250, v * .35); p.res -= m * 250 / p.s.maxHp; v -= m; }
     p.hp -= v; this.fx.push(['h', p.id, R(v)]); if (src && !src.dead) { if (t.thorns) this.raw(src, v * t.thorns, p); if (src.aff.includes('vampire')) src.hp = Math.min(src.mh, src.hp + src.mh * .06); }
     if (w.frostguard && p.fg < this.t) { p.fg = this.t + 5; this.fx.push(['nova', R(p.x), R(p.y), 150, 'cold']); this.near(p.x, p.y, 150, (e) => { e.froz = Math.max(e.froz, e.boss ? .3 : 1.5); e.chill = 3; e.chp = .4; }); }
