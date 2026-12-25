@@ -1,0 +1,88 @@
+// Окна: снаряжение, таланты, умения. Меняют героя и зовут app.changed().
+import { CLASSES, SKILLS, POWERS, xpNeed, MAX_LEVEL } from './data.js';
+import { NODES, START, nodeText, pathTo, canRefund } from './tree.js';
+import { SLOTS, SLOT_ICON, RARITY, BAG, itemLines, itemScore, sellPrice, upPrice, gamblePrice, rollItem, rollRarity, derive, sheetDps, points, skillOpen, runeOpen, MAX_UP } from './hero.js';
+import { RUNE_LEVELS } from './data.js';
+import { icon } from './sprites.js';
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const $ = (q, r = document) => r.querySelector(q), num = (v) => Math.round(v).toLocaleString('ru-RU'), pct = (v) => `${+(v * 100).toFixed(1)}%`;
+let app, tab = null, sel = null;
+export const isOpen = () => tab !== null;
+export function initUI(a) { app = a; }
+export function openPanel(t) { tab = tab === t ? null : t; sel = null; const p = $('#panel'); p.hidden = !tab; if (!tab) { p.innerHTML = ''; app.closed(); return; }
+  p.innerHTML = `<nav id="tabs">${[['hero', 'Герой'], ['tree', 'Таланты'], ['skills', 'Умения']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}<button class="x" aria-label="Закрыть">✕</button></nav><div id="body" class="${tab === 'tree' ? 'tree' : ''}"></div>`;
+  p.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { if (b.dataset.t !== tab) openPanel(b.dataset.t); }); $('.x', p).onclick = closePanel; refresh(); }
+export function closePanel() { if (tab) openPanel(tab); }
+export function refresh() { if (tab === 'hero') heroTab(); if (tab === 'tree') treeTab(); if (tab === 'skills') skillsTab(); }
+
+// ───── снаряжение
+const slotIcon = (k) => icon(k === 'weapon' ? { warrior: '🗡️', mage: '🪄', ranger: '🏹' }[app.hero.cls] : SLOT_ICON[k]);
+const cell = (it, extra = '') => it ? `<button class="it ${sel === it.id ? 'sel' : ''}" data-i="${esc(it.id)}" style="--c:${RARITY[it.rar].c}" aria-label="${esc(it.n)}"><img src="${slotIcon(it.slot)}" alt="">${extra}${it.up ? `<s>+${it.up}</s>` : ''}</button>` : '';
+const card = (it, head) => `<div style="--c:${RARITY[it.rar].c}"><small>${head}</small><br><b>${esc(it.n)}${it.up ? ` +${it.up}` : ''}</b><br><small>${RARITY[it.rar].n}, ${SLOTS[it.slot].toLowerCase()}, уровень ${it.il}</small><ul>${itemLines(it).map((l) => `<li>${l}</li>`).join('')}${it.pw ? `<li class="pw">${POWERS[it.pw]}</li>` : ''}</ul></div>`;
+function heroTab() {
+  const h = app.hero, b = $('#body'), s = derive(h), top = b.scrollTop, worn = Object.values(h.eq).find((i) => i?.id === sel), it = worn || h.bag.find((i) => i.id === sel), cur = it && h.eq[it.slot], junk = h.bag.filter((i) => i.rar < 2 && !(itemScore(i, h.cls) > itemScore(h.eq[i.slot], h.cls)));
+  const st = [['Урон в секунду', num(sheetDps(h))], ['Здоровье', num(s.maxHp)], ['Здоровья в секунду', s.regen.toFixed(1)], ['Броня', num(s.armor)], ['Защита от стихий', pct(s.res)], ['Уклонение', pct(s.dodge)], ['Шанс крита', pct(Math.min(1, s.crit))], ['Сила крита', `×${s.critm.toFixed(2)}`], ['Скорость атаки', pct(1 + s.t.aspd)], ['Скорость бега', pct(s.speed / 185)], ['Восстановление умений', pct(s.cdr)], ['Кража здоровья', pct(s.t.leech)], ['Поиск редкого', `+${pct(s.t.mf)}`]];
+  b.innerHTML = `<div class="inv"><section><h3>${esc(h.name)}, ${CLASSES[h.cls].n.toLowerCase()} ${h.level} уровня</h3><div class="eq">${Object.keys(SLOTS).map((k) => { const i = h.eq[k]; return `${i ? cell(i) : `<button class="it" disabled aria-label="${SLOTS[k]}: пусто"><img src="${slotIcon(k)}" alt="" style="opacity:.25"></button>`}<span style="${i ? `--c:${RARITY[i.rar].c}` : ''}">${i ? esc(i.n) : `${SLOTS[k]}: пусто`}</span>`; }).join('')}</div></section>
+  <section><h3>Сумка ${h.bag.length} из ${BAG}, золото ${num(h.gold)}</h3><div class="cells">${h.bag.map((i) => cell(i, itemScore(i, h.cls) > itemScore(h.eq[i.slot], h.cls) * 1.02 ? '<u>▲</u>' : '')).join('') || '<p style="grid-column:1/-1;margin:0;color:var(--mut)">Пусто. Вещи падают с врагов и лежат в сундуках.</p>'}</div>
+  ${it ? `<div class="det" style="--c:${RARITY[it.rar].c}"><div class="two">${card(it, worn ? 'Надето' : 'В сумке')}${!worn && cur ? card(cur, 'Сейчас надето') : ''}</div><div class="row">${worn ? '' : '<button class="main" data-a="wear">Надеть</button>'}<button data-a="up" ${it.up >= MAX_UP || h.gold < upPrice(it) ? 'disabled' : ''}>${it.up >= MAX_UP ? 'Улучшено до предела' : `Улучшить за ${num(upPrice(it))}`}</button>${worn ? '' : `<button data-a="sell">Продать за ${num(sellPrice(it))}</button>`}</div></div>` : ''}
+  <div class="row" style="margin-top:12px"><button data-a="junk" ${junk.length ? '' : 'disabled'}>Продать хлам${junk.length ? ` (${junk.length}) за ${num(junk.reduce((a, i) => a + sellPrice(i), 0))}` : ''}</button><button data-a="gamble" ${h.gold < gamblePrice(h) || h.bag.length >= BAG ? 'disabled' : ''}>Испытать удачу за ${num(gamblePrice(h))}</button><button data-a="auto">Сразу продавать: ${['ничего', 'обычные', 'обычные и магические'][app.opts.junk]}</button></div></section>
+  <section><h3>Характеристики</h3><dl class="stats">${st.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join('')}<dt>Опыт</dt><dd>${h.level >= MAX_LEVEL ? 'предел' : `${num(h.xp)} / ${num(xpNeed(h.level))}`}</dd><dt>Убито врагов</dt><dd>${num(h.kills)}</dd></dl></section></div>`;
+  b.scrollTop = top; const wear = (i) => { h.bag = h.bag.filter((x) => x !== i); if (h.eq[i.slot]) h.bag.push(h.eq[i.slot]); h.eq[i.slot] = i; app.sound('wear'); };
+  b.querySelectorAll('[data-i]').forEach((e) => { e.onclick = () => { sel = e.dataset.i; heroTab(); }; e.ondblclick = () => { const i = h.bag.find((x) => x.id === e.dataset.i); if (i) { wear(i); app.changed(); } }; });
+  b.querySelectorAll('[data-a]').forEach((e) => e.onclick = () => {
+    const a = e.dataset.a;
+    if (a === 'wear') wear(it); if (a === 'up') { h.gold -= upPrice(it); it.up++; app.sound('up'); } if (a === 'sell') { h.gold += sellPrice(it); h.bag = h.bag.filter((x) => x !== it); sel = null; } if (a === 'junk') { h.gold += junk.reduce((x, i) => x + sellPrice(i), 0); h.bag = h.bag.filter((i) => !junk.includes(i)); sel = null; }
+    if (a === 'gamble') { h.gold -= gamblePrice(h); const i = rollItem(Math.max(1, h.depth), Math.max(1, rollRarity(0, 1.5)), h.cls); h.bag.push(i); sel = i.id; app.sound(i.rar > 1 ? 'rare' : 'wear'); } if (a === 'auto') { app.opts.junk = (app.opts.junk + 1) % 3; app.saveOpts(); }
+    app.changed();
+  });
+}
+// ───── умения
+function skillsTab() {
+  const h = app.hero, c = CLASSES[h.cls], b = $('#body'), top = b.scrollTop;
+  b.innerHTML = `<div class="skl">${c.skills.map((id) => { const s = SKILLS[id], open = skillOpen(h, id); return `<article class="skc ${open ? '' : 'lock'}"><header><img src="${icon(s.ic)}" alt=""><div><h3 style="margin:0">${s.n}</h3><p>${open ? `${s.cost ? `${c.res} ${s.cost}` : 'Без затрат'}, перезарядка ${s.cd} с` : `Откроется на ${s.lvl} уровне`}</p></div></header><p>${s.d}</p>
+  <div class="slots">Кнопка ${[0, 1, 2, 3].map((i) => `<button class="slot ${h.slots[i] === id ? 'on' : ''}" data-s="${id}" data-n="${i}" ${open ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>${s.runes.map((r, i) => `<button class="rune ${h.runes[id] === i ? 'on' : ''}" data-s="${id}" data-r="${i}" ${runeOpen(h, id, i) ? '' : 'disabled'}>${r.n}<small>${r.d}${runeOpen(h, id, i) ? '' : `. С ${s.lvl + RUNE_LEVELS[i]} уровня`}</small></button>`).join('')}</article>`; }).join('')}</div>`; b.scrollTop = top;
+  b.querySelectorAll('[data-s]').forEach((e) => e.onclick = () => { const { s, n, r } = e.dataset; if (r !== undefined) { if (h.runes[s] === +r) delete h.runes[s]; else h.runes[s] = +r; } else { const old = h.slots.indexOf(s); if (old === +n) h.slots[old] = null; else { if (old >= 0) h.slots[old] = h.slots[+n]; h.slots[+n] = s; } } app.changed(); });
+}
+// ───── дерево талантов
+let cam = null, hover = null, picked = null, query = '';
+function treeTab() {
+  const h = app.hero, b = $('#body');
+  if (!$('#tree')) { b.innerHTML = `<canvas id="tree"></canvas><div id="ttop"><span></span><button id="treset">Сбросить</button><input id="tq" type="search" placeholder="Найти: крит, огонь…" aria-label="Поиск таланта"></div><div id="tinfo" hidden></div>`; $('#treset').onclick = () => { h.talents = []; picked = null; app.changed(); }; $('#tq').value = query; $('#tq').oninput = (e) => { query = e.target.value.trim().toLowerCase(); drawTree(); }; $('#tq').onkeydown = (e) => e.stopPropagation(); bindTree(); }
+  $('#ttop span').textContent = `Очков: ${points(h)}`; $('#treset').disabled = !h.talents.length; info(); drawTree();
+}
+const cv = () => $('#tree');
+function bindTree() {
+  const c = cv(), h = app.hero, s = NODES[START[h.cls]]; cam = { x: s.x * 2.6, y: s.y * 2.6, z: Math.min(1.15, Math.max(.75, innerWidth / 900)) }; const pts = new Map(); let moved = 0, gap = 0;
+  const at = (e) => { const r = c.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / cam.z + cam.x, y = (e.clientY - r.top - r.height / 2) / cam.z + cam.y; let best = null, d = e.pointerType === 'touch' ? 30 / cam.z : 24; for (const n of Object.values(NODES)) { const q = Math.hypot(n.x - x, n.y - y); if (q < d) { d = q; best = n.id; } } return best; };
+  c.onpointerdown = (e) => { c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); if (pts.size === 1) moved = 0; gap = 0; };
+  c.onpointermove = (e) => {
+    const p = pts.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const n = at(e); if (n !== hover) { hover = n; info(); drawTree(); } } return; }
+    const dx = e.clientX - p[0], dy = e.clientY - p[1]; moved += Math.hypot(dx, dy); pts.set(e.pointerId, [e.clientX, e.clientY]); cam.x -= dx / cam.z / pts.size; cam.y -= dy / cam.z / pts.size;
+    if (pts.size === 2) { const [a, q] = [...pts.values()], g = Math.hypot(a[0] - q[0], a[1] - q[1]); if (gap) cam.z = Math.min(2.2, Math.max(.3, cam.z * g / gap)); gap = g; moved = 99; } drawTree();
+  };
+  c.onpointerup = c.onpointercancel = (e) => { pts.delete(e.pointerId); gap = 0; if (moved > 9 || e.type === 'pointercancel') return; const n = at(e); if (e.pointerType === 'mouse' && n) { picked = null; toggle(n); return; } picked = n; info(); drawTree(); };
+  c.onwheel = (e) => { e.preventDefault(); cam.z = Math.min(2.2, Math.max(.3, cam.z * Math.exp(-e.deltaY * .0015))); drawTree(); };
+}
+function toggle(id) { const h = app.hero; if (h.talents.includes(id)) { if (!canRefund(h.cls, h.talents, id)) return; h.talents = h.talents.filter((x) => x !== id); } else { const p = pathTo(h.cls, h.talents, id); if (!p || !p.length || p.length > points(h)) return; h.talents.push(...p); app.sound('up'); } app.changed(); }
+function info() {
+  const id = picked || hover, el = $('#tinfo'); if (!el) return; el.hidden = !id; if (!id) return; const h = app.hero, n = NODES[id], has = h.talents.includes(id), p = has || n.t === 'start' ? [] : pathTo(h.cls, h.talents, id), can = p && p.length <= points(h);
+  const kind = { small: 'Малый талант', notable: 'Значимый талант', key: 'Краеугольный камень', start: 'Начало пути' }[n.t], ref = has && canRefund(h.cls, h.talents, id);
+  el.innerHTML = `<div><b style="color:${n.c}">${n.n}</b><br><small style="color:var(--mut)">${kind}</small></div>${nodeText(n).map((t) => `<p>${t}</p>`).join('')}${n.t === 'start' ? '' : has ? (ref ? '' : '<p style="color:var(--mut)">Держит путь к другим талантам</p>') : !p ? '<p style="color:var(--mut)">Пути нет</p>' : `<p style="color:${can ? 'var(--gold)' : '#ff8a75'}">Нужно очков: ${p.length}</p>`}${picked && n.t !== 'start' ? `<button class="main" ${has ? (ref ? '' : 'disabled') : can ? '' : 'disabled'}>${has ? 'Вернуть очко' : p?.length > 1 ? 'Взять весь путь' : 'Взять'}</button>` : ''}`;
+  const b = $('button', el); if (b) b.onclick = () => toggle(id);
+}
+export function drawTree() {
+  const c = cv(); if (!c || !cam) return; const d = Math.min(2, devicePixelRatio || 1), w = c.clientWidth, H = c.clientHeight; if (c.width !== Math.round(w * d) || c.height !== Math.round(H * d)) { c.width = Math.round(w * d); c.height = Math.round(H * d); }
+  const g = c.getContext('2d'), h = app.hero, have = new Set([START[h.cls], ...h.talents]), aim = picked || hover, path = new Set(aim && !have.has(aim) ? pathTo(h.cls, h.talents, aim) || [] : []), free = points(h) > 0;
+  g.setTransform(d, 0, 0, d, 0, 0); g.fillStyle = '#0d0a10'; g.fillRect(0, 0, w, H); g.setTransform(d * cam.z, 0, 0, d * cam.z, d * (w / 2 - cam.x * cam.z), d * (H / 2 - cam.y * cam.z));
+  g.strokeStyle = '#1d1722'; g.lineWidth = 2; for (const r of [270, 510, 790]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); }
+  for (const n of Object.values(NODES)) for (const m of n.adj) if (n.id < m) { const q = NODES[m], on = have.has(n.id) && have.has(m), pa = (path.has(n.id) || have.has(n.id)) && (path.has(m) || have.has(m)); g.strokeStyle = on ? '#e2b34a' : pa ? '#fff3cf' : '#3a3042'; g.lineWidth = on || pa ? 5 : 3; g.beginPath(); g.moveTo(n.x, n.y); g.lineTo(q.x, q.y); g.stroke(); }
+  g.textAlign = 'center';
+  for (const n of Object.values(NODES)) {
+    const on = have.has(n.id), r = { small: 10, notable: 17, key: 23, start: 27 }[n.t], next = free && !on && n.t !== 'start' && n.adj.some((a) => have.has(a)), hit = query && (n.n + ' ' + nodeText(n).join(' ')).toLowerCase().includes(query);
+    g.beginPath(); if (n.t === 'key') { for (let i = 0; i < 6; i++) g.lineTo(n.x + Math.cos(i * 1.047) * r, n.y + Math.sin(i * 1.047) * r); g.closePath(); } else if (n.t === 'notable') { g.moveTo(n.x, n.y - r); g.lineTo(n.x + r, n.y); g.lineTo(n.x, n.y + r); g.lineTo(n.x - r, n.y); g.closePath(); } else g.arc(n.x, n.y, r, 0, 7);
+    g.fillStyle = on ? n.c : '#1c1621'; g.fill(); g.lineWidth = n.t === 'small' ? 3 : 4; g.strokeStyle = on ? '#ffe9b0' : path.has(n.id) ? '#fff3cf' : next ? '#e2b34a' : n.c + (n.t === 'small' ? '77' : 'bb'); g.stroke();
+    if (hit) { g.strokeStyle = '#7be07b'; g.lineWidth = 4; g.beginPath(); g.arc(n.x, n.y, r + 9, 0, 7); g.stroke(); } if (aim === n.id) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(n.x, n.y, r + 6, 0, 7); g.stroke(); }
+    if (n.t !== 'small' && cam.z > .55) { g.font = `600 ${n.t === 'start' ? 16 : 13}px system-ui`; g.lineWidth = 4; g.strokeStyle = '#0d0a10'; g.strokeText(n.n, n.x, n.y + r + 17); g.fillStyle = on ? '#ffe9b0' : '#c9bfce'; g.fillText(n.n, n.x, n.y + r + 17); }
+  }
+}
+addEventListener('resize', () => tab === 'tree' && drawTree());

@@ -1,0 +1,41 @@
+{
+  "rules": {
+    "scores": {
+      ".read": true,
+      ".indexOn": ["score"],
+      "$id": {
+        ".write": "!data.exists() && newData.exists()",
+        ".validate": "$id.length === 20 && newData.hasChildren(['name', 'player', 'score', 'lines', 'level', 'at'])",
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 16" },
+        "player": { ".validate": "newData.isString() && newData.val().length === 20" },
+        "score": { ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() < 10000000" },
+        "lines": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 10000" },
+        "level": { ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() < 1001" },
+        "at": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+    "rooms": {
+      "$code": {
+        ".read": true,
+        ".write": "$code.length === 5",
+        "at": { ".validate": "newData.val() === now" },
+        "v": { ".validate": "newData.isNumber()" },
+        "j": { "$guest": {
+          ".validate": "$guest.length === 8",
+          "o": { ".validate": "newData.isString() && newData.val().length < 8000" },
+          "a": { ".validate": "newData.isString() && newData.val().length < 8000" },
+          "m": { ".validate": "newData.val() === 'relay'" },
+          "$other": { ".validate": false }
+        } },
+        "t": { "$guest": {
+          ".validate": "$guest.length === 8",
+          "h": { ".validate": "newData.isString() && newData.val().length < 200000" },
+          "g": { ".validate": "newData.isString() && newData.val().length < 200000" },
+          "$other": { ".validate": false }
+        } },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

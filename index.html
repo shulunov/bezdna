@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Бездна</title>
+<meta name="theme-color" content="#0c090d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/180.png">
+<link rel="icon" href="icons/192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+  <div id="stick"><i></i></div>
+  <div id="party"></div>
+  <div id="boss" hidden><b></b><div><i></i></div></div>
+  <div id="corner"><canvas id="mini" width="150" height="150"></canvas><span id="depth"></span></div>
+  <div id="toasts"></div>
+  <div id="bar">
+    <div class="globe hp"><i></i><span></span></div>
+    <div id="skills"></div>
+    <div class="globe rs"><i></i><span></span></div>
+    <div id="xp"><i></i></div>
+  </div>
+  <div id="menuBtns"><button id="bHero">Герой<em hidden></em></button><button id="bTree">Таланты<em hidden></em></button><button id="bSkills">Умения<em hidden></em></button><button id="bMenu">Меню</button></div>
+</div>
+<div id="screen"></div>
+<div id="panel" hidden></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
