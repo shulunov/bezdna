@@ -27,12 +27,15 @@ export class Relay {
   constructor(code, id, side, on) { Object.assign(this, { on, last: Date.now(), out: [], n: 0, got: 0, ack: 0, fast: null, path: `rooms/${code}/t/${id}/`, side, open: true, relay: true }); this.es = new EventSource(`${DB}/${this.path}${side === 'h' ? 'g' : 'h'}.json`); this.es.addEventListener('put', (e) => { try { const v = JSON.parse(e.data).data; if (typeof v === 'string') this.read(JSON.parse(v)); } catch { /* пропускаем битое */ } }); this.pump(); }
   read(m) { if (this.dead) return; this.last = Date.now(); this.ack = Math.max(this.ack, m.a); this.out = this.out.filter((q) => q[0] > this.ack); for (const [n, q] of m.r) if (n === this.got + 1) { this.got = n; this.need = true; if (q.k === '_bye') return this.close(true); this.on.msg(q, false); } if (m.f && m.n > (this.seen || 0)) { this.seen = m.n; this.on.msg(m.f, true); } }
   send(m, fast) { if (fast) { if (this.fast?.fx) m = { ...m, fx: [...this.fast.fx, ...m.fx].slice(-400) }; this.fast = m; } else this.out.push([++this.n, m]); }
+  // До шести отправок одновременно: ждать ответа базы на каждую слишком долго (0.3 с и больше). Порядок восстанавливают номера.
   async pump() {
-    let sent = 0, k = 0, idle = 0;
+    let sent = 0, k = 0, fly = 0, resend = 0;
     while (!this.dead) {
-      const news = this.fast || this.need || this.out.length && (this.n > sent || ++idle > 8);
-      if (news) { const f = this.fast; this.fast = null; this.need = false; sent = this.n; idle = 0; try { await fetch(`${DB}/${this.path}${this.side}.json?print=silent`, { method: 'PUT', body: JSON.stringify(JSON.stringify({ n: ++k, a: this.got, r: this.out.slice(0, 60), f })), signal: AbortSignal.timeout(5000) }); } catch { sent = 0; await wait(300); } }
-      await wait(news ? 25 : 45);
+      if (fly < 6 && (this.fast || this.need || this.out.length && (this.n > sent || Date.now() > resend))) {
+        const f = this.fast; this.fast = null; this.need = false; sent = this.n; resend = Date.now() + 1200; fly++;
+        fetch(`${DB}/${this.path}${this.side}.json?print=silent`, { method: 'PUT', body: JSON.stringify(JSON.stringify({ n: ++k, a: this.got, r: this.out.slice(0, 60), f })), signal: AbortSignal.timeout(5000) }).catch(() => { resend = 0; }).finally(() => { fly--; });
+      }
+      await wait(90);
     }
   }
   close(quiet) { if (this.dead) return; this.dead = true; this.es.close(); if (!quiet) fetch(`${DB}/${this.path}${this.side}.json?print=silent`, { method: 'PUT', keepalive: true, body: JSON.stringify(JSON.stringify({ n: 1e9, a: this.got, r: [...this.out, [this.n + 1, { k: '_bye' }]].slice(0, 60) })) }).catch(() => {}); this.on.close(); }

@@ -249,4 +249,4 @@ function pauseMenu() {
 let invite = (new URLSearchParams(location.search).get('r') || '').toUpperCase().slice(0, 5); if (invite) history.replaceState(null, '', location.pathname);
 title();
 if (location.hostname === 'localhost') window.__g = { view, me, opts, get sim() { return sim; }, get hero() { return hero; }, changed, take, get guests() { return guests; } }; // для проверок на своём компьютере
-else if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+else if ('serviceWorker' in navigator) { const reg = (n) => navigator.serviceWorker.register('sw.js').catch(() => n && setTimeout(reg, 3000, n - 1)); reg(5); } // связь с GitHub бывает неустойчивой
