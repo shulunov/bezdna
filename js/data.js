@@ -1,5 +1,5 @@
 // Все игровые данные: характеристики, классы, умения, враги. Доли: 0.1 = 10%.
-export const VERSION = 1; // версия сетевого протокола: ведущий и гости должны совпадать
+export const VERSION = 2; // версия сетевого протокола: ведущий и гости должны совпадать
 export const MAX_LEVEL = 70;
 
 const P = (n) => (v) => `${v > 0 ? '+' : '−'}${+(Math.abs(v) * 100).toFixed(1)}% ${n}`;
@@ -90,11 +90,11 @@ export const SKILLS = Object.fromEntries([
 export const RUNE_LEVELS = [2, 6, 11]; // через сколько уровней после умения открываются руны
 
 export const CLASSES = {
-  warrior: { n: 'Воин', d: 'Ближний бой, много здоровья. Ярость копится ударами.', res: 'Ярость', color: '#d9583f', resColor: '#d9583f', hp: 130, armor: 14, resMax: 100, resRegen: 0, gain: 9, sector: 4, start: { melee: .1, leech: .01 },
+  warrior: { n: 'Воин', d: 'Ближний бой, много здоровья. Ярость копится ударами.', res: 'Ярость', color: '#d9583f', resColor: '#d9583f', hp: 130, armor: 14, resMax: 100, resRegen: 0, gain: 8, sector: 4, start: { melee: .1, leech: .01 },
     basic: { n: 'Удар мечом', kind: 'cone', dt: 'phys', tags: ['melee'], mul: 1.25, r: 88, arc: 1.15, rate: 1.55, range: 80 }, skills: ['whirl', 'leap', 'rift', 'shout', 'axe', 'quake'] },
-  mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Хрупкий.', res: 'Мана', color: '#5b8def', resColor: '#4b7be0', hp: 90, armor: 5, resMax: 110, resRegen: 9, gain: 2, sector: 0, start: { area: .1, manaR: .1 },
+  mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Хрупкий.', res: 'Мана', color: '#5b8def', resColor: '#4b7be0', hp: 90, armor: 5, resMax: 100, resRegen: 5.5, gain: 1, sector: 0, start: { area: .1, manaR: .1 },
     basic: { n: 'Искра', kind: 'proj', dt: 'fire', tags: ['proj'], mul: .95, speed: 460, life: .9, size: 8, n1: 1, spread: .14, look: 1, rate: 1.6, range: 380 }, skills: ['fireball', 'nova', 'chain', 'orb', 'meteor', 'tempest'] },
-  ranger: { n: 'Охотница', d: 'Стрелы, ловушки и скорость. Бьёт издалека.', res: 'Энергия', color: '#5fb562', resColor: '#d8b23c', hp: 100, armor: 8, resMax: 100, resRegen: 8, gain: 3, sector: 2, start: { proj: .1, ms: .03 },
+  ranger: { n: 'Охотница', d: 'Стрелы, ловушки и скорость. Бьёт издалека.', res: 'Энергия', color: '#5fb562', resColor: '#d8b23c', hp: 100, armor: 8, resMax: 100, resRegen: 5.5, gain: 2, sector: 2, start: { proj: .1, ms: .03 },
     basic: { n: 'Выстрел', kind: 'proj', dt: 'phys', tags: ['proj'], mul: .85, speed: 640, life: .72, size: 6, n1: 1, spread: .12, look: 3, rate: 1.95, range: 420 }, skills: ['multi', 'rain', 'glaive', 'trap', 'frost', 'focus'] },
 };
 
@@ -125,7 +125,7 @@ export const BIOMES = [
 ];
 export const biomeOf = (depth) => BIOMES[Math.floor((depth - 1) / 5) % BIOMES.length];
 export const isBossDepth = (d) => d % 5 === 0;
-export const mobHp = (d) => 24 * 1.165 ** (d - 1) * Math.min(1.5, .95 + d * .06);
-export const mobDmg = (d) => 8 * 1.105 ** (d - 1) * Math.min(1.9, .75 + d * .12);
+export const mobHp = (d) => 24 * 1.165 ** (d - 1) * Math.min(2, 1 + d * .13);
+export const mobDmg = (d) => 8 * 1.105 ** (d - 1) * Math.min(3, .65 + d * .28);
 export const mobXp = (d) => 5 * d ** 1.3;
 export const xpNeed = (l) => Math.round(60 * l ** 1.7);

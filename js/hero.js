@@ -29,10 +29,14 @@ const uid = () => Math.random().toString(36).slice(2, 10);
 
 export function rollRarity(mf = 0, boost = 0, r = Math.random) {
   const k = (1 + mf) * (1 + boost), x = r();
-  if (x < .012 * k) return 3; if (x < .11 * k) return 2; if (x < .11 * k + .38) return 1; return 0;
+  if (x < .005 * k) return 3; if (x < .06 * k) return 2; if (x < .06 * k + .34) return 1; return 0;
 }
+// Сколько вещей падает и насколько хороших: [шансы каждой вещи, прибавка к редкости, минимальная редкость первой]
+export const DROPS = { mob: [[.02], 0, 0], elite: [[.5], .8, 0], guard: [[1, .25], 1, 1], boss: [[1, .6], 3, 2], chest: [[.5], .4, 0] };
+export function rollDrops(kind, il, mf, cls, r = Math.random) { const [ch, boost, min] = DROPS[kind]; return ch.filter((c) => r() < c).map((_, i) => rollItem(il, Math.max(i ? 0 : min, rollRarity(mf, boost, r)), cls, r)); }
+export const KILLS_PER_POTION = 20;
 export function rollItem(il, rar, cls, r = Math.random, slot) {
-  slot ||= pick(Object.keys(SLOTS), r);
+  slot ||= pick(['weapon', ...Object.keys(SLOTS)], r); // оружие вдвое чаще остального
   const it = { id: uid(), slot, il, rar, up: 0, m: {} }, g = grow(il);
   if (slot === 'weapon') it.w = Math.round(10 * g * (.9 + r() * .2) * (1 + rar * .08));
   const ar = { helm: 7, chest: 13, gloves: 5, boots: 5 }[slot];
@@ -51,7 +55,7 @@ export const upMul = (it) => 1 + it.up * .06;
 export const MAX_UP = 10;
 export const sellPrice = (it) => Math.round(6 * (1 + it.rar * 1.8) * 1.07 ** it.il * (1 + it.up * .5));
 export const upPrice = (it) => Math.round(30 * (1 + it.rar) * 1.07 ** it.il * (1 + it.up) ** 1.3);
-export const gamblePrice = (h) => Math.round(90 * 1.07 ** h.level);
+export const gamblePrice = (h) => Math.round(300 * 1.07 ** h.level);
 export function itemLines(it) {
   const u = upMul(it), out = [];
   if (it.w) out.push(`Урон ${Math.round(it.w * u)}`); if (it.a) out.push(`Броня ${Math.round(it.a * u)}`);

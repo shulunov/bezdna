@@ -1,6 +1,6 @@
 // Связывает всё: экраны, управление, игровой цикл, кооператив.
 import { CLASSES, SKILLS, ENEMIES, mobXp, xpNeed, MAX_LEVEL, isBossDepth, biomeOf, VERSION } from './data.js';
-import { newHero, validHero, derive, addXp, points, rollItem, rollRarity, sellPrice, BAG, RARITY, skillOpen } from './hero.js';
+import { newHero, validHero, derive, addXp, points, rollDrops, KILLS_PER_POTION, BAG, RARITY, skillOpen } from './hero.js';
 import { makeMap, move, sees } from './map.js';
 import { Sim } from './sim.js';
 import { Renderer } from './render.js';
@@ -69,27 +69,27 @@ function tickView(dt) {
   for (const q of v.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt; } for (const f of v.floats) { f.y -= 42 * dt; f.l -= dt; }
   v.parts = v.parts.filter((q) => q.l > 0); v.floats = v.floats.filter((q) => q.l > 0); v.fx = v.fx.filter((q) => v.t < q.t0 + q.dur); for (const l of ['zones', 'teles', 'lines', 'auras']) v[l] = v[l].filter((q) => q.end > v.t);
   // Добыча: золото и вещи притягиваются
-  v.drops = v.drops.filter((q) => { q.l += dt; const d = Math.hypot(q.x - me.x, q.y - me.y); if (q.l > .45 && d < 85 && !(p?.f & 1)) { if (q.full && d > 30) return true; const s = 420 * dt / (d || 1); q.x += (me.x - q.x) * Math.min(1, s); q.y += (me.y - q.y) * Math.min(1, s); if (d < 20) return !take(q); } return true; });
+  v.drops = v.drops.filter((q) => { q.l += dt; const d = Math.hypot(q.x - me.x, q.y - me.y); if (q.l > .45 && d < 85 && !(p?.f & 1)) { if (q.skip || q.full && d > 30) return true; const s = 420 * dt / (d || 1); q.x += (me.x - q.x) * Math.min(1, s); q.y += (me.y - q.y) * Math.min(1, s); if (d < 20) return !take(q); } return true; });
 }
 
 // ───── герой: добыча, опыт, сохранение
 function take(q, quiet) {
   if (q.gold) { hero.gold += q.gold; dirty = true; if (!quiet) { sound('gold'); view.text(me.x, me.y - 30, `+${short(q.gold)}`, '#ffd24a', 13); } return true; }
-  const it = q.item; if (it.rar < opts.junk) { hero.gold += sellPrice(it); dirty = true; if (!quiet) sound('gold'); return true; }
+  const it = q.item; if (it.rar < opts.junk) { q.skip = true; return false; } // такие вещи не подбираем
   if (hero.bag.length >= BAG) { if (!q.full) { q.full = true; if (!quiet) toast('Сумка полна'); } return false; }
   hero.bag.push(it); dirty = true; if (!quiet) { if (it.rar > 1) { sound('rare'); toast(`<span style="color:${RARITY[it.rar].c}">${esc(it.n)}</span>`); } else sound('wear'); } if (isOpen()) refresh(); return true;
 }
-function loot(x, y, d, n, boost, min = 0) {
-  const mf = stats.t.mf, put = (o) => { const a = Math.random() * 6.28, r = 14 + Math.random() * 34, p = { x, y }; move(R.map, p, Math.cos(a) * r, Math.sin(a) * r, 8); view.drops.push({ ...p, l: 0, ...o }); };
-  for (let i = 0; i < n; i++) put({ item: rollItem(d, Math.max(i ? 0 : min, rollRarity(mf, boost)), hero.cls) });
-  if (n > 1 || Math.random() < .3) put({ gold: Math.round((2 + Math.random() * 4) * 1.07 ** d * (1 + n) * (1 + stats.t.gold)) });
+function loot(x, y, d, kind) {
+  const rich = kind !== 'mob', put = (o) => { const a = Math.random() * 6.28, r = 14 + Math.random() * 34, p = { x, y }; move(R.map, p, Math.cos(a) * r, Math.sin(a) * r, 8); view.drops.push({ ...p, l: 0, ...o }); };
+  for (const item of rollDrops(kind, d, stats.t.mf, hero.cls)) put({ item });
+  if (rich || Math.random() < .25) put({ gold: Math.round((2 + Math.random() * 4) * 1.07 ** d * ({ mob: 1, elite: 3, chest: 4, guard: 6, boss: 12 }[kind]) * (1 + stats.t.gold)) });
 }
 function onEvent(e) {
   switch (e.k) {
-    case 'kill': { hero.kills++; if (potions < 3 && ++charge >= (e.b ? 1 : 12)) { charge = 0; potions++; } const up = addXp(hero, mobXp(e.d) * ENEMIES[e.t].xp * (e.b ? (e.b > 1 ? 30 : 14) : e.el ? 5 : 1) * (1 + stats.t.xp)); dirty = true;
-      loot(e.x, e.y, e.d, e.b ? 3 + e.b : e.el ? 2 : Math.random() < .085 ? 1 : 0, e.b ? 2 : e.el ? 1 : 0, e.b ? 2 : 0); if (up) { toast(`Уровень ${hero.level}`, 1); const sk = CLASSES[hero.cls].skills.find((s) => SKILLS[s].lvl <= hero.level && SKILLS[s].lvl > hero.level - up); if (sk) toast(`Новое умение: ${SKILLS[sk].n}`); view.burst(me.x, me.y, '#ffe08a', 40, 200); sound('level'); changed(); }
+    case 'kill': { hero.kills++; if (potions < 3 && ++charge >= (e.b ? 1 : KILLS_PER_POTION)) { charge = 0; potions++; } const up = addXp(hero, mobXp(e.d) * ENEMIES[e.t].xp * (e.b ? (e.b > 1 ? 30 : 14) : e.el ? 5 : 1) * (1 + stats.t.xp)); dirty = true;
+      loot(e.x, e.y, e.d, e.b > 1 ? 'boss' : e.b ? 'guard' : e.el ? 'elite' : 'mob'); if (up) { toast(`Уровень ${hero.level}`, 1); const sk = CLASSES[hero.cls].skills.find((s) => SKILLS[s].lvl <= hero.level && SKILLS[s].lvl > hero.level - up); if (sk) toast(`Новое умение: ${SKILLS[sk].n}`); view.burst(me.x, me.y, '#ffe08a', 40, 200); sound('level'); changed(); }
       if (e.b) { hero.depth = Math.max(hero.depth, e.d + 1); save(); toast('Страж повержен. Войдите в портал', 1); } break; }
-    case 'chest': loot(e.x, e.y, e.d, 1 + (Math.random() < .5), .6, 1); if (potions < 3) potions++; sound('rare'); break;
+    case 'chest': loot(e.x, e.y, e.d, 'chest'); if (potions < 3) potions++; sound('rare'); break;
     case 'leap': me.leap = { x0: me.x, y0: me.y, x: e.x, y: e.y, t: 0, d: e.t }; sound('dash'); break;
     case 'warp': me.x = e.x; me.y = e.y; me.leap = me.dash = null; potions = 3; break;
     case 'down': if (e.id === myId) { hero.gold = Math.floor(hero.gold * .95); dirty = true; toast(roster.size > 1 ? 'Вы ранены. Друг может вас поднять' : 'Вы погибли', 1); } else toast(`${esc(e.n)}: нужна помощь`); break;
@@ -100,7 +100,7 @@ const info = () => ({ name: hero.name, cls: hero.cls, level: hero.level, s: stat
 function changed() { stats = derive(hero); save(); if (playing) { if (sim) sim.setInfo(myId, info()); else guest?.send({ k: 'info', info: info() }); drawSkills(); } if (isOpen()) refresh(); badges(); }
 const badges = () => { const n = points(hero); const e = $('#bTree em'); e.hidden = n <= 0; e.textContent = n; const open = CLASSES[hero.cls].skills.filter((s) => skillOpen(hero, s) && !hero.slots.includes(s)).length, sEl = $('#bSkills em'); sEl.hidden = !(open && hero.slots.includes(null)); sEl.textContent = open; };
 function toast(html, big) { const p = document.createElement('p'); p.innerHTML = html; if (big) p.className = 'big'; $('#toasts').append(p); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => p.remove(), 3200); }
-initUI({ get hero() { return hero; }, opts, saveOpts, changed, sound, closed() { if (!playing && $('#solo')) camp(); } });
+initUI({ get hero() { return hero; }, opts, saveOpts, changed, sound, get shop() { return atShop(); }, closed() { if (!playing && $('#solo')) camp(); } });
 
 // ───── управление
 const me = { x: 0, y: 0, ax: 1, ay: 0, moving: false, dash: null, leap: null, dashCd: 0, fx: 1, fy: 0 }; let potions = 3, charge = 0;
@@ -130,6 +130,8 @@ const cursor = () => [mouse.x / R.z + (R.cam?.x0 || 0), mouse.y / R.z + (R.cam?.
 let foe = null;
 function aim(skill) { if (mouse.used && (skill || mouse.down)) return cursor(); if (foe) return [foe.x, foe.y]; return [me.x + me.fx * 200, me.y + me.fy * 200]; }
 function findFoe() { foe = null; let b = CLASSES[hero.cls].basic.range + 60; for (const e of view.enemies.values()) { const d = Math.hypot(e.x - me.x, e.y - me.y) - 14 * e.size; if (d < b && sees(R.map, me.x, me.y, e.x, e.y)) { b = d; foe = e; } } }
+// Торговля доступна в лагере и в начальной комнате глубины
+const atShop = () => { if (!playing) return true; const o = R.map.rooms[0], x = me.x / 48, y = me.y / 48; return x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h; };
 function moveMe(dt) {
   me.dashCd -= dt; me.moving = false; if (downed()) { me.dash = me.leap = null; return; }
   if (me.leap) { const l = me.leap; l.t += dt; const k = Math.min(1, l.t / l.d); me.x = l.x0 + (l.x - l.x0) * k; me.y = l.y0 + (l.y - l.y0) * k; if (k >= 1) me.leap = null; return; }

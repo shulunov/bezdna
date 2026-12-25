@@ -38,3 +38,7 @@ test('кооператив: раненого поднимают, опыт все
   s.kill(s.boss, b); assert.ok(s.drain().ev.some(([to, e]) => to === null && e.k === 'kill' && e.b)); a.x = s.portal.x; a.y = s.portal.y; run(s, 2); assert.ok(!s.finished); b.x = a.x; b.y = a.y; run(s, 1.5); assert.ok(s.finished);
 });
 test('гибель всей группы возвращает к началу', () => { const s = new Sim(makeMap(9, 1)), a = s.addPlayer('a', info(H.newHero('А', 'mage'))); a.inv = 0; a.s.dodge = 0; s.hurt(a, 1e9, 'fire'); const ev = run(s, 3.5); assert.ok(!a.down); assert.ok(ev.some(([, e]) => e.k === 'warp')); });
+test('добыча: вещей немного, легендарные редки, владыка всегда что-то оставляет', () => {
+  let n = 0, leg = 0; for (let i = 0; i < 20000; i++) for (const it of H.rollDrops('mob', 5, 0, 'mage')) { n++; if (it.rar === 3) leg++; }
+  assert.ok(n > 280 && n < 530, n); assert.ok(leg < 15, leg); for (let i = 0; i < 50; i++) { assert.ok(H.rollDrops('boss', 5, 0, 'mage')[0].rar >= 2); assert.ok(H.rollDrops('guard', 5, 0, 'mage').length >= 1); }
+});
