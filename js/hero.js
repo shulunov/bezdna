@@ -34,7 +34,7 @@ export function rollRarity(mf = 0, boost = 0, r = Math.random) {
 // Сколько вещей падает и насколько хороших: [шансы каждой вещи, прибавка к редкости, минимальная редкость первой]
 export const DROPS = { mob: [[.02], 0, 0], elite: [[.5], .8, 0], guard: [[1, .25], 1, 1], boss: [[1, .6], 3, 2], chest: [[.5], .4, 0] };
 export function rollDrops(kind, il, mf, cls, r = Math.random) { const [ch, boost, min] = DROPS[kind]; return ch.filter((c) => r() < c).map((_, i) => rollItem(il, Math.max(i ? 0 : min, rollRarity(mf, boost, r)), cls, r)); }
-export const KILLS_PER_POTION = 20;
+export const KILLS_PER_POTION = 12;
 export function rollItem(il, rar, cls, r = Math.random, slot) {
   slot ||= pick(['weapon', ...Object.keys(SLOTS)], r); // оружие вдвое чаще остального
   const it = { id: uid(), slot, il, rar, up: 0, m: {} }, g = grow(il);

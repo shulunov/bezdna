@@ -30,7 +30,7 @@ export class Sim {
   spawnBoss() {
     const big = isBossDepth(this.depth), i = BIOMES.indexOf(biomeOf(this.depth)), b = BOSSES[i], [x, y] = this.map.end;
     const k = pick(['zombie', 'brute', 'archer']), e = this.spawn(k, x, y);
-    Object.assign(e, { boss: big ? 2 : 1, name: big ? b.n : `Страж глубины: ${ENEMIES[k].n}`, art: big ? b.art : null, sp: big ? b.sp : 78, r: big ? b.r : 26, size: big ? 1 : 2, ai: 'boss', dt: big ? b.dt : 'phys', moves: big ? b.moves : [pick(['charge', 'slam']), pick(['ring', 'spray', 'summon'])], dmg: mobDmg(this.depth) * (big ? 1.5 : 1.4), mh: mobHp(this.depth) * (big ? 34 : 20) * this.scale, cd: 2, melee: 0 });
+    Object.assign(e, { boss: big ? 2 : 1, name: big ? b.n : `Страж глубины: ${ENEMIES[k].n}`, art: big ? b.art : null, sp: big ? b.sp : 78, r: big ? b.r : 26, size: big ? 1 : 2, ai: 'boss', dt: big ? b.dt : 'phys', moves: big ? b.moves : [pick(['charge', 'slam']), pick(['ring', 'spray', 'summon'])], dmg: mobDmg(this.depth) * (big ? 1.7 : 1.4), mh: mobHp(this.depth) * (big ? 46 : 20) * this.scale, cd: 2, melee: 0 });
     e.hp = e.mh; this.boss = e;
   }
   rescale() { const s = 1 + .65 * (Math.max(1, this.players.size) - 1), q = s / this.scale; this.scale = s; for (const e of this.enemies.values()) { e.mh *= q; e.hp *= q; if (e.sh) e.sh *= q; } }
