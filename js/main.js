@@ -194,7 +194,7 @@ async function openRoom() {
     join: () => {}, leave: (id) => { const g = guests.get(id); guests.delete(id); roster.delete(id); sim?.removePlayer(id); if (g?.info) toast(`${esc(g.info.name)} отключается`); shareRoster(); lobby(); },
     msg: (id, m, fast) => {
       const g = guests.get(id); if (fast) { if (g && sim && m.e === epoch) sim.input(id, m); return; }
-      if (m.k === 'hi' || m.k === 'info') { const i = cleanInfo(m.info); if (!i) return; if (m.k === 'hi') { const n = { info: i }; guests.set(id, n); roster.set(id, { name: i.name, cls: i.cls }); toast(`${esc(i.name)} в группе`); if (sim) addGuest(id, n); else host.send(id, { k: 'wait' }); shareRoster(); lobby(); } else if (g) { g.info = i; sim?.setInfo(id, i); } return; }
+      if (m.k === 'hi' || m.k === 'info') { const i = cleanInfo(m.info); if (!i) return; if (m.k === 'hi') { const n = { info: i }; guests.set(id, n); roster.set(id, { name: i.name, cls: i.cls }); toast(`${esc(i.name)} в группе. Враги стали сильнее`); if (sim) addGuest(id, n); else host.send(id, { k: 'wait' }); shareRoster(); lobby(); } else if (g) { g.info = i; sim?.setInfo(id, i); } return; }
       if (!g || !sim) return; if (m.k === 'c') { sim.input(id, { ...m, atk: sim.players.get(id)?.atk }); sim.cast(id, m.s); } if (m.k === 'dash') sim.dash(id); if (m.k === 'pot') sim.potion(id);
     } });
   try { await host.start(); } catch { host = null; throw new Error('Не удалось создать комнату, проверьте интернет'); }

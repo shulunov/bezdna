@@ -74,16 +74,16 @@ export const SKILLS = Object.fromEntries([
   S('tempest', 'Буря', '🌩️', 14, 'Молнии бьют врагов вокруг 8 секунд', { kind: 'aura', strike: 3, dt: 'light', tags: ['area'], mul: 1.3, r: 330, dur: 8, tick: .35, shock: .3, cost: 45, cd: 28 }, [
     ['Гнев небес', 'Больше молний', { strike: 5 }], ['Огненная буря', 'Огонь вместо молний', { dt: 'fire', burn: .5, mul: 1.6 }], ['Долгая буря', 'Длится 14 секунд', { dur: 14 }]]),
   // Охотница
-  S('multi', 'Веер стрел', '🏹', 1, 'Пять стрел веером', { kind: 'proj', dt: 'phys', tags: ['proj'], mul: .95, speed: 620, life: .8, size: 7, n1: 5, spread: .15, look: 3, cost: 20, cd: .9 }, [
-    ['Широкий веер', 'Девять стрел', { n1: 9, mul: .75 }], ['Огненные стрелы', 'Поджигают', { dt: 'fire', burn: .35, look: 1 }], ['Бронебойные', 'Пробивают ещё трёх врагов', { pierce: 3 }]]),
-  S('rain', 'Дождь стрел', '🌧️', 2, 'Стрелы падают на область 3 секунды', { kind: 'zone', dt: 'phys', tags: ['proj', 'area'], mul: .65, r: 120, dur: 3, tick: .3, range: 480, look: 3, cost: 26, cd: 5 }, [
+  S('multi', 'Веер стрел', '🏹', 1, 'Пять стрел веером', { kind: 'proj', dt: 'phys', tags: ['proj'], mul: .8, speed: 620, life: .8, size: 7, n1: 5, spread: .15, look: 3, cost: 20, cd: .9 }, [
+    ['Широкий веер', 'Девять стрел', { n1: 9, mul: .62 }], ['Огненные стрелы', 'Поджигают', { dt: 'fire', burn: .35, look: 1 }], ['Бронебойные', 'Пробивают ещё трёх врагов', { pierce: 3 }]]),
+  S('rain', 'Дождь стрел', '🌧️', 2, 'Стрелы падают на область 3 секунды', { kind: 'zone', dt: 'phys', tags: ['proj', 'area'], mul: .55, r: 120, dur: 3, tick: .3, range: 480, look: 3, cost: 26, cd: 5 }, [
     ['Ледяной дождь', 'Замедляет', { dt: 'cold', slow: 1, look: 5 }], ['Ливень', 'Шире и дольше', { r: 170, dur: 4 }], ['Колючки', 'Кровотечение', { bleed: .5 }]]),
-  S('glaive', 'Рикошет', '💫', 4, 'Клинок отскакивает от врага к врагу', { kind: 'proj', dt: 'phys', tags: ['proj'], mul: 1.5, speed: 520, life: 1.1, size: 12, bounce: 5, n1: 1, spread: .4, look: 6, cost: 18, cd: 1.3 }, [
-    ['Три клинка', 'Бросок трёх клинков', { n1: 3, mul: .9 }], ['Без остановки', '12 отскоков', { bounce: 12 }], ['Грозовой клинок', 'Молния и шок', { dt: 'light', shock: .5, look: 2, mul: 1.7 }]]),
-  S('trap', 'Ловушка', '🕸️', 7, 'Взрывается, когда подходит враг', { kind: 'trap', dt: 'fire', tags: ['area'], mul: 3.4, r: 125, life: 14, burn: .4, cost: 22, cd: 3.5 }, [
-    ['Связка', 'Три ловушки сразу', { count: 3, mul: 2 }], ['Морозная', 'Замораживает на 2 с', { dt: 'cold', freeze: 2, burn: 0 }], ['Шрапнель', 'Кровотечение и радиус', { dt: 'phys', bleed: 1, r: 165, burn: 0 }]]),
-  S('frost', 'Ледяная стрела', '🧊', 10, 'Пробивает врагов и взрывается холодом', { kind: 'proj', dt: 'cold', tags: ['proj', 'area'], mul: 2.5, speed: 560, life: .9, size: 13, pierce: 3, boom: 90, freeze: .8, n1: 1, spread: .2, look: 5, cost: 26, cd: 2.4 }, [
-    ['Осколки', 'Три стрелы', { n1: 3, mul: 1.4 }], ['Абсолютный ноль', 'Долгая заморозка', { freeze: 2.2 }], ['Пронзание', 'Пробивает всех', { pierce: 99, mul: 3 }]]),
+  S('glaive', 'Рикошет', '💫', 4, 'Клинок отскакивает от врага к врагу', { kind: 'proj', dt: 'phys', tags: ['proj'], mul: 1.25, speed: 520, life: 1.1, size: 12, bounce: 5, n1: 1, spread: .4, look: 6, cost: 18, cd: 1.3 }, [
+    ['Три клинка', 'Бросок трёх клинков', { n1: 3, mul: .75 }], ['Без остановки', '12 отскоков', { bounce: 12 }], ['Грозовой клинок', 'Молния и шок', { dt: 'light', shock: .5, look: 2, mul: 1.4 }]]),
+  S('trap', 'Ловушка', '🕸️', 7, 'Взрывается, когда подходит враг', { kind: 'trap', dt: 'fire', tags: ['area'], mul: 2.9, r: 125, life: 14, burn: .4, cost: 22, cd: 3.5 }, [
+    ['Связка', 'Три ловушки сразу', { count: 3, mul: 1.7 }], ['Морозная', 'Замораживает на 2 с', { dt: 'cold', freeze: 2, burn: 0 }], ['Шрапнель', 'Кровотечение и радиус', { dt: 'phys', bleed: 1, r: 165, burn: 0 }]]),
+  S('frost', 'Ледяная стрела', '🧊', 10, 'Пробивает врагов и взрывается холодом', { kind: 'proj', dt: 'cold', tags: ['proj', 'area'], mul: 2.1, speed: 560, life: .9, size: 13, pierce: 3, boom: 90, freeze: .8, n1: 1, spread: .2, look: 5, cost: 26, cd: 2.4 }, [
+    ['Осколки', 'Три стрелы', { n1: 3, mul: 1.2 }], ['Абсолютный ноль', 'Долгая заморозка', { freeze: 2.2 }], ['Пронзание', 'Пробивает всех', { pierce: 99, mul: 2.5 }]]),
   S('focus', 'Теневая скорость', '🌒', 14, '8 секунд: +60% скорости атаки и +2 снаряда', { kind: 'buff', self: 1, buffs: [['aspd', .6, 8], ['projN', 2, 8]], cost: 30, cd: 28 }, [
     ['Охотничий азарт', 'Ещё и крит +20%', { buffs: [['aspd', .6, 8], ['projN', 2, 8], ['crit', .2, 8]] }], ['Ветер', 'Ещё и бег +35%', { buffs: [['aspd', .6, 8], ['projN', 2, 8], ['ms', .35, 8]] }], ['Для всей группы', 'Действует на союзников', { self: 0, r: 420 }]]),
 ]);
@@ -92,10 +92,10 @@ export const RUNE_LEVELS = [2, 6, 11]; // через сколько уровне
 export const CLASSES = {
   warrior: { n: 'Воин', d: 'Ближний бой, много здоровья. Ярость копится ударами.', res: 'Ярость', color: '#d9583f', resColor: '#d9583f', hp: 130, armor: 14, resMax: 100, resRegen: 0, gain: 9, sector: 4, start: { melee: .1, leech: .01 },
     basic: { n: 'Удар мечом', kind: 'cone', dt: 'phys', tags: ['melee'], mul: 1.25, r: 88, arc: 1.15, rate: 1.55, range: 80 }, skills: ['whirl', 'leap', 'rift', 'shout', 'axe', 'quake'] },
-  mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Хрупкий: получает на 50% больше урона.', take: 1.5, res: 'Мана', color: '#5b8def', resColor: '#4b7be0', hp: 90, armor: 5, resMax: 100, resRegen: 5.5, gain: 1, sector: 0, start: { area: .1, manaR: .1 },
+  mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Хрупкий: получает на 60% больше урона.', take: 1.6, res: 'Мана', color: '#5b8def', resColor: '#4b7be0', hp: 90, armor: 5, resMax: 100, resRegen: 5, gain: 1, sector: 0, start: { area: .1, manaR: .1 },
     basic: { n: 'Искра', kind: 'proj', dt: 'fire', tags: ['proj'], mul: .8, speed: 460, life: .9, size: 8, n1: 1, spread: .14, look: 1, rate: 1.6, range: 380 }, skills: ['fireball', 'nova', 'chain', 'orb', 'meteor', 'tempest'] },
-  ranger: { n: 'Охотница', d: 'Стрелы, ловушки и скорость. Бьёт издалека, получает на 25% больше урона.', take: 1.25, res: 'Энергия', color: '#5fb562', resColor: '#d8b23c', hp: 100, armor: 8, resMax: 100, resRegen: 5.5, gain: 2, sector: 2, start: { proj: .1, ms: .03 },
-    basic: { n: 'Выстрел', kind: 'proj', dt: 'phys', tags: ['proj'], mul: .78, speed: 640, life: .72, size: 6, n1: 1, spread: .12, look: 3, rate: 1.95, range: 420 }, skills: ['multi', 'rain', 'glaive', 'trap', 'frost', 'focus'] },
+  ranger: { n: 'Охотница', d: 'Стрелы, ловушки и скорость. Бьёт издалека, получает на 60% больше урона.', take: 1.6, res: 'Энергия', color: '#5fb562', resColor: '#d8b23c', hp: 100, armor: 8, resMax: 100, resRegen: 5, gain: 2, sector: 2, start: { proj: .1, ms: .03 },
+    basic: { n: 'Выстрел', kind: 'proj', dt: 'phys', tags: ['proj'], mul: .7, speed: 640, life: .72, size: 6, n1: 1, spread: .12, look: 3, rate: 1.95, range: 420 }, skills: ['multi', 'rain', 'glaive', 'trap', 'frost', 'focus'] },
 };
 
 // ai: walk — ближний бой, shoot — стрелок, bomb — взрыв, slam — удар по площади, sham — шаман

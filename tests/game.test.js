@@ -42,3 +42,7 @@ test('добыча: вещей немного, легендарные редки
   let n = 0, leg = 0; for (let i = 0; i < 20000; i++) for (const it of H.rollDrops('mob', 5, 0, 'mage')) { n++; if (it.rar === 3) leg++; }
   assert.ok(n > 280 && n < 530, n); assert.ok(leg < 15, leg); for (let i = 0; i < 50; i++) { assert.ok(H.rollDrops('boss', 5, 0, 'mage')[0].rar >= 2); assert.ok(H.rollDrops('guard', 5, 0, 'mage').length >= 1); }
 });
+test('кооператив: враги крепнут с каждым игроком и слабеют, когда он уходит', () => {
+  const s = new Sim(makeMap(11, 3)), e = s.boss, hp = e.mh, dmg = e.dmg, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6 * b, `${a} ${b}`); s.addPlayer('a', info(H.newHero('А', 'mage'))); near(e.mh, hp); near(e.dmg, dmg);
+  s.addPlayer('b', info(H.newHero('Б', 'mage'))); near(e.mh, hp * 2); near(e.dmg, dmg * 1.4); s.addPlayer('c', info(H.newHero('В', 'mage'))); near(e.mh, hp * 3); near(e.dmg, dmg * 1.8); s.removePlayer('b'); s.removePlayer('c'); near(e.mh, hp); near(e.dmg, dmg);
+});

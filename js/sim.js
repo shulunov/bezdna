@@ -7,9 +7,12 @@ const rnd = (a = 1, b = 0) => b + Math.random() * (a - b), pick = (a) => a[Math.
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), R = Math.round;
 export const SHRINES = [['Святилище силы', { dmg: .3 }], ['Святилище ветра', { ms: .25 }], ['Святилище ярости', { aspd: .3, cdr: .3 }], ['Святилище камня', { armor: .6 }]];
 
+// Кооператив: за каждого игрока сверх первого у врагов +100% здоровья и +40% урона.
+export const COOP = { hp: 1, dmg: .4 };
+
 export class Sim {
   constructor(map) {
-    Object.assign(this, { map, depth: map.depth, t: 0, players: new Map(), enemies: new Map(), projs: new Map(), zones: [], traps: [], queue: [], fx: [], ev: [], props: map.props.map((p) => ({ ...p, open: 0 })), portal: null, next: 1, field: null, fieldT: 0, scale: 1, done: false, wipeT: 0 });
+    Object.assign(this, { map, depth: map.depth, t: 0, players: new Map(), enemies: new Map(), projs: new Map(), zones: [], traps: [], queue: [], fx: [], ev: [], props: map.props.map((p) => ({ ...p, open: 0 })), portal: null, next: 1, field: null, fieldT: 0, scale: 1, power: 1, done: false, wipeT: 0 });
     for (const p of map.packs) {
       const boss = p === map.packs.find((q) => q.x === p.x && q.y === p.y) && Math.hypot(p.x - map.end[0], p.y - map.end[1]) < 8 * T && !this.boss && this.isEndRoom(p);
       if (boss) { this.spawnBoss(); continue; }
@@ -19,7 +22,7 @@ export class Sim {
   }
   isEndRoom(p) { const o = this.map.rooms.find((q) => q.cx * T + T / 2 === this.map.end[0] && q.cy * T + T / 2 === this.map.end[1]); return o && p.x >= o.x * T && p.x <= (o.x + o.w) * T && p.y >= o.y * T && p.y <= (o.y + o.h) * T; }
   spawn(k, x, y, o = {}) {
-    const d = ENEMIES[k], e = { id: this.next++, k, x, y, r: d.r, sp: d.sp * rnd(1.1, .9), ai: d.ai, dt: d.dt || 'phys', look: d.look, dmg: mobDmg(this.depth) * d.dmg, mh: mobHp(this.depth) * d.hp * this.scale, cd: rnd(1), wind: 0, chill: 0, froz: 0, stun: 0, shock: 0, dots: [], pack: o.pack, awake: !!o.awake, look2: rnd(.3), aff: [], size: 1, minion: o.minion };
+    const d = ENEMIES[k], e = { id: this.next++, k, x, y, r: d.r, sp: d.sp * rnd(1.1, .9), ai: d.ai, dt: d.dt || 'phys', look: d.look, dmg: mobDmg(this.depth) * d.dmg * this.power, mh: mobHp(this.depth) * d.hp * this.scale, cd: rnd(1), wind: 0, chill: 0, froz: 0, stun: 0, shock: 0, dots: [], pack: o.pack, awake: !!o.awake, look2: rnd(.3), aff: [], size: 1, minion: o.minion };
     if (solid(this.map, x, y)) { [e.x, e.y] = o.home || this.map.end; if (o.pack && this.enemies.size) { const f = [...this.enemies.values()].find((q) => q.pack === o.pack); if (f) { e.x = f.x; e.y = f.y; } } }
     if (o.elite) {
       const pool = Object.keys(ELITE); for (let n = 1 + (this.depth > 4) + (this.depth > 14); n--;) e.aff.push(...pool.splice(Math.floor(rnd(pool.length)), 1));
@@ -30,10 +33,10 @@ export class Sim {
   spawnBoss() {
     const big = isBossDepth(this.depth), i = BIOMES.indexOf(biomeOf(this.depth)), b = BOSSES[i], [x, y] = this.map.end;
     const k = pick(['zombie', 'brute', 'archer']), e = this.spawn(k, x, y);
-    Object.assign(e, { boss: big ? 2 : 1, name: big ? b.n : `Страж глубины: ${ENEMIES[k].n}`, art: big ? b.art : null, sp: big ? b.sp : 78, r: big ? b.r : 26, size: big ? 1 : 2, ai: 'boss', dt: big ? b.dt : 'phys', moves: big ? b.moves : [pick(['charge', 'slam']), pick(['ring', 'spray', 'summon'])], dmg: mobDmg(this.depth) * (big ? 1.7 : 1.4), mh: mobHp(this.depth) * (big ? 46 : 20) * this.scale, cd: 2, melee: 0 });
+    Object.assign(e, { boss: big ? 2 : 1, name: big ? b.n : `Страж глубины: ${ENEMIES[k].n}`, art: big ? b.art : null, sp: big ? b.sp : 78, r: big ? b.r : 26, size: big ? 1 : 2, ai: 'boss', dt: big ? b.dt : 'phys', moves: big ? b.moves : [pick(['charge', 'slam']), pick(['ring', 'spray', 'summon'])], dmg: mobDmg(this.depth) * (big ? 1.7 : 1.4) * this.power, mh: mobHp(this.depth) * (big ? 46 : 20) * this.scale, cd: 2, melee: 0 });
     e.hp = e.mh; this.boss = e;
   }
-  rescale() { const s = 1 + .65 * (Math.max(1, this.players.size) - 1), q = s / this.scale; this.scale = s; for (const e of this.enemies.values()) { e.mh *= q; e.hp *= q; if (e.sh) e.sh *= q; } }
+  rescale() { const n = Math.max(1, this.players.size) - 1, s = 1 + COOP.hp * n, w = 1 + COOP.dmg * n, q = s / this.scale, u = w / this.power; this.scale = s; this.power = w; for (const e of this.enemies.values()) { e.dmg *= u; e.mh *= q; e.hp *= q; if (e.sh) e.sh *= q; } }
 
   addPlayer(id, info) {
     const [x, y] = this.map.start, p = { id, x: x + rnd(30, -30), y: y + rnd(30, -30), ax: x, ay: y, atk: false, cds: {}, atkT: 0, buffs: {}, auras: [], inv: 2, still: 0, phantom: 0, down: false, rev: 0, dashCd: 0, wind2: 0, fg: 0 };
@@ -129,7 +132,7 @@ export class Sim {
       if (p.t.hpKill) p.hp = Math.min(p.s.maxHp, p.hp + p.t.hpKill); const w = p.s.pw; if (w.killrush) { this.buff(p, 'kr', 'ms', .25, 3); this.buff(p, 'kr', 'aspd', .25, 3); } if (w.refund) for (const k in p.cds) p.cds[k] -= .4;
       if (w.explode) this.later(.08, () => { this.fx.push(['boom', R(e.x), R(e.y), 85, 'fire']); this.near(e.x, e.y, 85, (q) => { this.wake(q); this.raw(q, e.mh * .12, p); }); });
     }
-    if (e.aff.includes('molten')) this.tele(e.x, e.y, 110, 1, mobDmg(this.depth) * 2.2, 'fire');
+    if (e.aff.includes('molten')) this.tele(e.x, e.y, 110, 1, mobDmg(this.depth) * 2.2 * this.power, 'fire');
     if (e.boss) { this.done = true; this.portal = { x: e.x, y: e.y, n: 0 }; for (const q of [...this.enemies.values()]) if (q.minion) { q.dead = 1; this.enemies.delete(q.id); this.fx.push(['die', R(q.x), R(q.y), 1]); } this.zones = this.zones.filter((z) => !z.foe); for (const [i, q] of this.projs) if (q.foe) { this.projs.delete(i); this.fx.push(['pd', i]); } }
   }
   wake(e) { if (e.awake) return; e.awake = true; if (e.pack) for (const q of this.enemies.values()) if (q.pack === e.pack) q.awake = true; }
