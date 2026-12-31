@@ -5,6 +5,7 @@ export const MAX_LEVEL = 70;
 const P = (n) => (v) => `${v > 0 ? '+' : '−'}${+(Math.abs(v) * 100).toFixed(1)}% ${n}`;
 const F = (n) => (v) => `${v > 0 ? '+' : '−'}${+Math.abs(v).toFixed(1)} ${n}`;
 export const STATS = {
+  str: F('к силе'), dex: F('к ловкости'), vit: F('к живучести'), int: F('к интеллекту'),
   dmg: P('к урону'), phys: P('к физическому урону'), fire: P('к урону огнём'), cold: P('к урону холодом'), light: P('к урону молнией'),
   melee: P('к урону ближнего боя'), proj: P('к урону снарядов'), area: P('к урону по области'), dot: P('к урону горения и кровотечения'),
   aspd: P('к скорости атаки'), crit: P('к шансу крита'), critm: P('к силе крита'), aoe: P('к радиусу умений'),
@@ -87,14 +88,17 @@ export const SKILLS = Object.fromEntries([
   S('focus', 'Теневая скорость', '🌒', 14, '8 секунд: +60% скорости атаки и +2 снаряда', { kind: 'buff', self: 1, buffs: [['aspd', .6, 8], ['projN', 2, 8]], cost: 30, cd: 28 }, [
     ['Охотничий азарт', 'Ещё и крит +20%', { buffs: [['aspd', .6, 8], ['projN', 2, 8], ['crit', .2, 8]] }], ['Ветер', 'Ещё и бег +35%', { buffs: [['aspd', .6, 8], ['projN', 2, 8], ['ms', .35, 8]] }], ['Для всей группы', 'Действует на союзников', { self: 0, r: 420 }]]),
 ]);
+// Характеристики: что даёт одно очко. Главная для класса ещё и поднимает урон.
+export const ATTR = { str: { n: 'Сила', armor: .5 }, dex: { n: 'Ловкость', crit: .0015, dodge: .0008 }, vit: { n: 'Живучесть', hp: 4, regen: .04 }, int: { n: 'Интеллект', res: .001, mana: 1.5 } };
+export const MAIN_DMG = .007, ATTR_PER_LEVEL = 3;
 export const RUNE_LEVELS = [2, 6, 11]; // через сколько уровней после умения открываются руны
 
 export const CLASSES = {
-  warrior: { n: 'Воин', d: 'Ближний бой, много здоровья. Ярость копится ударами.', res: 'Ярость', color: '#d9583f', resColor: '#d9583f', hp: 130, armor: 14, resMax: 100, resRegen: 0, gain: 9, sector: 4, start: { melee: .1, leech: .01 },
+  warrior: { n: 'Воин', d: 'Ближний бой, много здоровья. Ярость копится ударами.', res: 'Ярость', color: '#d9583f', resColor: '#d9583f', main: 'str', attr: { str: 20, dex: 10, vit: 20, int: 8 }, auto: ['str', 'vit', 'str', 'vit', 'dex', 'vit'], armor: 4, resMax: 88, resRegen: 0, resInt: 0, gain: 9, sector: 4, start: { melee: .1, leech: .01 },
     basic: { n: 'Удар мечом', kind: 'cone', dt: 'phys', tags: ['melee'], mul: 1.25, r: 88, arc: 1.15, rate: 1.55, range: 80 }, skills: ['whirl', 'leap', 'rift', 'shout', 'axe', 'quake'] },
-  mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Хрупкий: получает на 60% больше урона.', take: 1.6, res: 'Мана', color: '#5b8def', resColor: '#4b7be0', hp: 90, armor: 5, resMax: 100, resRegen: 5, gain: 1, sector: 0, start: { area: .1, manaR: .1 },
+  mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Хрупкий: получает на 60% больше урона.', take: 1.6, res: 'Мана', color: '#5b8def', resColor: '#4b7be0', main: 'int', attr: { str: 8, dex: 10, vit: 10, int: 20 }, auto: ['int', 'vit', 'int', 'int', 'vit', 'int'], armor: 1, resMax: 50, resRegen: 1.5, resInt: .11, gain: 1, sector: 0, start: { area: .1, manaR: .1 },
     basic: { n: 'Искра', kind: 'proj', dt: 'fire', tags: ['proj'], mul: .8, speed: 460, life: .9, size: 8, n1: 1, spread: .14, look: 1, rate: 1.6, range: 380 }, skills: ['fireball', 'nova', 'chain', 'orb', 'meteor', 'tempest'] },
-  ranger: { n: 'Охотница', d: 'Стрелы, ловушки и скорость. Бьёт издалека, получает на 60% больше урона.', take: 1.6, res: 'Энергия', color: '#5fb562', resColor: '#d8b23c', hp: 100, armor: 8, resMax: 100, resRegen: 5, gain: 2, sector: 2, start: { proj: .1, ms: .03 },
+  ranger: { n: 'Охотница', d: 'Стрелы, ловушки и скорость. Бьёт издалека, получает на 60% больше урона.', take: 1.6, res: 'Энергия', color: '#5fb562', resColor: '#d8b23c', main: 'dex', attr: { str: 10, dex: 20, vit: 13, int: 10 }, auto: ['dex', 'vit', 'dex', 'int', 'dex', 'vit'], armor: 3, resMax: 85, resRegen: 4, resInt: .1, gain: 2, sector: 2, start: { proj: .1, ms: .03 },
     basic: { n: 'Выстрел', kind: 'proj', dt: 'phys', tags: ['proj'], mul: .7, speed: 640, life: .72, size: 6, n1: 1, spread: .12, look: 3, rate: 1.95, range: 420 }, skills: ['multi', 'rain', 'glaive', 'trap', 'frost', 'focus'] },
 };
 

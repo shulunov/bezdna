@@ -28,7 +28,7 @@ function play(team, seed, maxD, budget) {
       } }
     }
     console.log(d, taken / bots.length, downs / bots.length, t);
-    for (const { h } of bots) { for (const i of h.bag) if (H.itemScore(i, h.cls) > H.itemScore(h.eq[i.slot], h.cls)) h.eq[i.slot] = i; h.bag = []; while (H.points(h) > 0) { const g = GOAL[h.cls].find((x) => !h.talents.includes(x)); if (!g) break; h.talents.push(pathTo(h.cls, h.talents, g)[0]); } for (const k of D.CLASSES[h.cls].skills) for (let i = 0; i < 3; i++) if (H.runeOpen(h, k, i)) h.runes[k] = i; }
+    for (const { h } of bots) { H.autoAttr(h); for (const i of h.bag) if (H.itemScore(i, h.cls) > H.itemScore(h.eq[i.slot], h.cls)) h.eq[i.slot] = i; h.bag = []; while (H.points(h) > 0) { const g = GOAL[h.cls].find((x) => !h.talents.includes(x)); if (!g) break; h.talents.push(pathTo(h.cls, h.talents, g)[0]); } for (const k of D.CLASSES[h.cls].skills) for (let i = 0; i < 3; i++) if (H.runeOpen(h, k, i)) h.runes[k] = i; }
   }
 }
 if (process.argv[2] === '--one') play(process.argv[3].split('+'), +process.argv[4], 8, 25000);

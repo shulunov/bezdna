@@ -1,6 +1,6 @@
 // Связывает всё: экраны, управление, игровой цикл, кооператив.
 import { CLASSES, SKILLS, ENEMIES, mobXp, xpNeed, MAX_LEVEL, isBossDepth, biomeOf, VERSION } from './data.js';
-import { newHero, validHero, derive, addXp, points, rollDrops, KILLS_PER_POTION, BAG, RARITY, skillOpen } from './hero.js';
+import { newHero, validHero, derive, addXp, points, attrPoints, skillCost, rollDrops, KILLS_PER_POTION, BAG, RARITY, skillOpen } from './hero.js';
 import { makeMap, move, sees } from './map.js';
 import { Sim } from './sim.js';
 import { Renderer } from './render.js';
@@ -98,7 +98,7 @@ function onEvent(e) {
 }
 const info = () => ({ name: hero.name, cls: hero.cls, level: hero.level, s: stats, slots: hero.slots, runes: hero.runes });
 function changed() { stats = derive(hero); save(); if (playing) { if (sim) sim.setInfo(myId, info()); else guest?.send({ k: 'info', info: info() }); drawSkills(); } if (isOpen()) refresh(); badges(); }
-const badges = () => { const n = points(hero); const e = $('#bTree em'); e.hidden = n <= 0; e.textContent = n; const open = CLASSES[hero.cls].skills.filter((s) => skillOpen(hero, s) && !hero.slots.includes(s)).length, sEl = $('#bSkills em'); sEl.hidden = !(open && hero.slots.includes(null)); sEl.textContent = open; };
+const badges = () => { const at = attrPoints(hero), h = $('#bHero em'); h.hidden = at <= 0; h.textContent = at; const n = points(hero); const e = $('#bTree em'); e.hidden = n <= 0; e.textContent = n; const open = CLASSES[hero.cls].skills.filter((s) => skillOpen(hero, s) && !hero.slots.includes(s)).length, sEl = $('#bSkills em'); sEl.hidden = !(open && hero.slots.includes(null)); sEl.textContent = open; };
 function toast(html, big) { const p = document.createElement('p'); p.innerHTML = html; if (big) p.className = 'big'; $('#toasts').append(p); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => p.remove(), 3200); }
 initUI({ get hero() { return hero; }, opts, saveOpts, changed, sound, get shop() { return atShop(); }, closed() { if (!playing && $('#solo')) camp(); } });
 
@@ -181,7 +181,7 @@ function drawSkills() {
 function drawHud() {
   const p = view.players.get(myId); if (!p) return; const m = view.me, b = $('#skills').children;
   const gl = (q, v, mx) => { const e = $(q); e.children[0].style.height = `${clamp(v / mx, 0, 1) * 100}%`; e.children[1].textContent = short(v); }; gl('.globe.hp', p.hp, p.mh); gl('.globe.rs', p.rs, p.rm); $('#xp i').style.width = `${hero.level >= MAX_LEVEL ? 100 : hero.xp / xpNeed(hero.level) * 100}%`;
-  hero.slots.forEach((s, i) => { if (!s || !b[i]) return; const sk = SKILLS[s], cd = m?.cd[i] || 0, rn = hero.runes[s] != null && sk.runes[hero.runes[s]].p.cd || sk.cd; b[i].children[1].style.setProperty('--k', clamp(cd / (rn / (m?.cdr || 1)), 0, 1)); b[i].children[2].textContent = cd > .9 ? Math.ceil(cd) : ''; b[i].classList.toggle('poor', !stats.pw.bloodcast && p.rs < sk.cost); });
+  hero.slots.forEach((s, i) => { if (!s || !b[i]) return; const sk = SKILLS[s], cd = m?.cd[i] || 0, rn = hero.runes[s] != null && sk.runes[hero.runes[s]].p.cd || sk.cd; b[i].children[1].style.setProperty('--k', clamp(cd / (rn / (m?.cdr || 1)), 0, 1)); b[i].children[2].textContent = cd > .9 ? Math.ceil(cd) : ''; b[i].classList.toggle('poor', !stats.pw.bloodcast && p.rs < skillCost(sk.cost, hero.cls, hero.level)); });
   if (b[4]) b[4].children[1].style.setProperty('--k', clamp(me.dashCd / 1.8, 0, 1)); if (b[5]) { b[5].children[2].textContent = potions; b[5].classList.toggle('poor', !potions); }
   const mates = [...view.players.values()].filter((q) => isTouch || q.id !== myId).sort((a, q) => (q.id === myId) - (a.id === myId)); $('#party').innerHTML = mates.map((q) => `<div class="mate" style="--c:${CLASSES[q.cls].resColor}"><b>${esc(q.name)}, ${q.level}${q.f & 1 ? ' (ранен)' : ''}</b><div><i style="width:${q.hp / q.mh * 100}%"></i></div><div><i class="r" style="width:${q.rs / q.rm * 100}%"></i></div></div>`).join('');
   const bo = $('#boss'); bo.hidden = !view.boss; if (view.boss) { bo.children[0].textContent = view.boss[0]; $('#boss i').style.width = view.boss[1] * 100 + '%'; }
@@ -226,7 +226,7 @@ function importHero() { show(`<h2>Перенести героя</h2><p>На др
   on('#ok', () => { let h = null; try { h = validHero(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob($('#tx').value.trim()), (c) => c.charCodeAt(0))))); } catch { /* ниже скажем об ошибке */ } if (!h) { screen.querySelector('.err').textContent = 'Текст не подходит. Скопируйте его целиком'; return; } const i = heroes.findIndex((x) => x.id === h.id); if (i >= 0) { if (h.level < heroes[i].level) { screen.querySelector('.err').textContent = 'Здесь этот герой уже более высокого уровня'; return; } heroes[i] = h; } else heroes.push(h); save(); title(); }); }
 
 function camp(msg) {
-  depth = hero.depth; const p = points(hero); show(`<h2>${esc(hero.name)}, ${CLASSES[hero.cls].n.toLowerCase()} ${hero.level} уровня</h2>${msg ? `<p class="err">${esc(msg)}</p>` : ''}<div class="row"><button id="h">Снаряжение</button><button id="t">Таланты${p > 0 ? ` (${p})` : ''}</button><button id="s">Умения</button></div>
+  depth = hero.depth; const p = points(hero); show(`<h2>${esc(hero.name)}, ${CLASSES[hero.cls].n.toLowerCase()} ${hero.level} уровня</h2>${msg ? `<p class="err">${esc(msg)}</p>` : ''}<div class="row"><button id="h">Герой${attrPoints(hero) > 0 ? ` (${attrPoints(hero)})` : ''}</button><button id="t">Таланты${p > 0 ? ` (${p})` : ''}</button><button id="s">Умения</button></div>
   <div class="row"><button id="dm" aria-label="Глубина меньше">−</button><b style="text-align:center" id="dn"></b><button id="dp" aria-label="Глубина больше">+</button></div><button id="solo" class="main">Играть одному</button><button id="host">Создать комнату для друзей</button><div class="row" style="flex-wrap:nowrap"><input id="code" maxlength="5" placeholder="Код комнаты" autocapitalize="characters" autocomplete="off" aria-label="Код комнаты"><button id="join" style="flex:0 0 auto">Войти</button></div><p class="err" id="err"></p>
   <div class="row"><button id="back">К героям</button><button id="exp">Скопировать героя</button><button id="del">Удалить</button></div>`);
   const dn = () => { $('#dn').textContent = `Глубина ${depth}: ${biomeOf(depth).n}`; $('#dm').disabled = depth <= 1; $('#dp').disabled = depth >= hero.depth; }; dn(); on('#dm', () => { depth--; dn(); }); on('#dp', () => { depth++; dn(); }); on('#h', () => openPanel('hero')); on('#t', () => openPanel('tree')); on('#s', () => openPanel('skills'));

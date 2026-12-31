@@ -46,3 +46,8 @@ test('кооператив: враги крепнут с каждым игрок
   const s = new Sim(makeMap(11, 3)), e = s.boss, hp = e.mh, dmg = e.dmg, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6 * b, `${a} ${b}`); s.addPlayer('a', info(H.newHero('А', 'mage'))); near(e.mh, hp); near(e.dmg, dmg);
   s.addPlayer('b', info(H.newHero('Б', 'mage'))); near(e.mh, hp * 2); near(e.dmg, dmg * 1.4); s.addPlayer('c', info(H.newHero('В', 'mage'))); near(e.mh, hp * 3); near(e.dmg, dmg * 1.8); s.removePlayer('b'); s.removePlayer('c'); near(e.mh, hp); near(e.dmg, dmg);
 });
+test('характеристики: очки за уровень, мана мага растёт от интеллекта, старые герои получают очки', () => {
+  const h = H.newHero('Т', 'mage'), a = H.derive(h); assert.equal(H.attrPoints(h), 0); h.level = 11; assert.equal(H.attrPoints(h), 30); const b = H.derive(h); h.attr.int = 30; const c = H.derive(h);
+  assert.equal(b.resMax, a.resMax); assert.ok(c.resMax > b.resMax && c.resRegen > b.resRegen && c.w > b.w); assert.equal(H.attrPoints(h), 0); assert.deepEqual(H.validHero(JSON.parse(JSON.stringify(h))).attr, h.attr);
+  const old = JSON.parse(JSON.stringify(h)); delete old.attr; assert.equal(H.attrPoints(H.validHero(old)), 30); old.attr = { str: 500 }; assert.equal(H.validHero(old).attr.str, 0); H.autoAttr(b.h ||= H.validHero({ ...old, attr: {} })); assert.equal(H.attrPoints(b.h), 0);
+});

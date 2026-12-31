@@ -1,6 +1,6 @@
 // Симуляция боя. Работает только у ведущего (и в одиночной игре); гости получают снимки.
 import { CLASSES, ENEMIES, BOSSES, ELITE, biomeOf, BIOMES, isBossDepth, mobHp, mobDmg } from './data.js';
-import { skillParams } from './hero.js';
+import { skillParams, skillCost } from './hero.js';
 import { T, field, solid, move, sees } from './map.js';
 
 const rnd = (a = 1, b = 0) => b + Math.random() * (a - b), pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -68,7 +68,7 @@ export class Sim {
   cast(id, slot) {
     const p = this.players.get(id), sk = p && p.slots[slot]; if (!sk || p.down || p.leap > 0) return;
     const a = skillParams(sk, p.runes[sk]); if (p.cds[sk] > 0) return;
-    if (p.s.pw.bloodcast) { const c = p.s.maxHp * .04; if (p.hp <= c + 1) return; p.hp -= c; } else { if (p.res < a.cost) return; p.res -= a.cost; }
+    if (p.s.pw.bloodcast) { const c = p.s.maxHp * .04; if (p.hp <= c + 1) return; p.hp -= c; } else { const c = skillCost(a.cost, p.cls, p.level); if (p.res < c) return; p.res -= c; }
     p.cds[sk] = a.cd / (p.s.cdr + (p.bt?.cdr || 0)); this.exec(p, a); if (p.s.pw.echo && Math.random() < .2) this.later(.22, () => !p.down && this.exec(p, a, true));
   }
   exec(p, a, echo) {
