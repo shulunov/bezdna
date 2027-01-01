@@ -58,3 +58,9 @@ em{position:absolute;right:-7px;top:-8px;min-width:21px;height:21px;border-radiu
 @media(max-width:860px){body:not(.touch) .globe{width:72px;height:72px}body:not(.touch) .sk{width:44px;height:44px}body:not(.touch) #bar{left:calc(50% - 50px)}}
 @media(max-height:500px){.touch #menuBtns{left:calc(140px + var(--sl));top:calc(10px + var(--st));grid-auto-flow:column}.touch #boss{top:calc(54px + var(--st))}}
 @media(prefers-reduced-motion:reduce){#toasts p{animation-name:none}}
+
+#goal{position:absolute;top:calc(12px + var(--st));left:50%;transform:translateX(-50%);width:min(380px,40vw);text-align:center;font-size:13px;line-height:1.25;color:#e8d9b0;text-shadow:0 1px 3px #000}
+#act{position:absolute;left:0;right:0;top:30%;display:grid;gap:4px;text-align:center;text-shadow:0 2px 8px #000;animation:act 4.5s both;padding:0 14px}#act small{color:var(--gold);font-size:15px}#act b{font:700 32px/1.1 Georgia,serif}
+@keyframes act{0%{opacity:0}12%,75%{opacity:1}100%{opacity:0}}
+#hud #tale{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + var(--sb));width:min(560px,calc(100% - 24px));text-align:left;background:#120d12e6;border-color:#5a4a34;padding:10px 14px;font-size:15px;line-height:1.35}#tale b{display:block;color:var(--gold);font-family:Georgia,serif}.touch #tale{bottom:calc(238px + var(--sb))!important}
+@media(max-height:500px){.touch #tale{bottom:calc(14px + var(--sb))!important;width:min(460px,calc(100% - 470px))!important;left:calc(50% - 20px)!important;font-size:14px}.touch #goal{top:calc(60px + var(--st))}}

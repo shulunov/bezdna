@@ -29,6 +29,19 @@ const A = {
   b3: [{ k: '#120809', s: '#c23a22', d: '#7f1f16', e: '#fff07a', w: '#f1e3c8', o: '#ff9a2e', g: '#2a1617' },
     'kwk..... kwwk.... .kwwkkkk ..kkssss ..ksssss ..kseess ..kssssk ...kswkw .kkkkkss ksssksss kssssoos kdsksooo kdskssoo .kk.kddd ...kgggg ...kddk. ..kdddk. ..kkkkk.'],
 };
+// Первый акт
+Object.assign(A, {
+  rotter: [{ k: '#141216', s: '#8a9a5a', d: '#63713d', e: '#ffd23a', w: '#efe6da', r: '#8f3a34' }, '....kkkk ...kssss ..ksssse ..ksskss ...kssww .kkksssr ksskssrr kssksssr kskkssss kdkdssss .kkdddss ...kdddd ...kddkk ..kkkk..'],
+  crawler: [{ k: '#141216', s: '#8aa07c', d: '#5d7052', e: '#ff4a3a' }, 'kk..kkk kskksss .ksssse ..kssss kkskdsd ksk.kkk'],
+  skel: [{ k: '#141216', w: '#ded6c4', d: '#a89e86', e: '#7fd8ff' }, '...kkkk ..kwwww ..kweww ..kwwwk ...kwdw ..kkkkw .kwkwww kwkkkdw kwk.www .k.kkdw ...kwk. ...kwk. ...kk..'],
+  infected: [{ k: '#141216', s: '#7fa56a', e: '#eaff6a', g: '#a8d84a', b: '#4a3e34', d: '#5b7c4c' }, '....kkk ...ksss ..kssss ..ksegs ..kssss .kkkdkg kssgggs kssksgg ksk.ggg kk.kgss ...kbbb ....kbk'],
+  priest: [{ k: '#141216', r: '#4a2430', g: '#8fd14a', e: '#b6ff5a', d: '#2f1620', s: '#9fae8a' }, '....kkk ...krrr ..krrrg ..krkkk ..krkek ..krrkk .kkrrrr krrkrgg krrkrrg kskkrrg kk.krrr ..krrrr ..kdddd ..kkkkk'],
+  shield: [{ k: '#141216', h: '#7d8494', H: '#565c6a', e: '#e84b3a', b: '#4a3e34' }, '...kkkk ..khhhh ..khhhh ..khkek ..khhkk .kkkhhh khhkhhh khhkhHh kk.kHHH ...khhh ...kbbk ...kbk.'],
+  reaper: [{ k: '#141216', w: '#e4dccb', d: '#a89e86', e: '#ff6a4a', c: '#5a2a2a' }, '...kkkkk ..kwwwww ..kwewww ..kwwwkk ...kwdwd .kkkkkww kwwkwwww kwkkkkdw kwk.kwww kwk.kkdw .k..kccc ....kwk. ...kwwk. ...kkk..'],
+  altar: [{ k: '#141216', h: '#5f5668', H: '#453d4d', r: '#ff4a2e', y: '#ffe08a' }, '...k..r ..kr.rr ..krrry .kkkkkk khhhhhh khHrHHr khhhhhh .kHHHHH .kHrHHr .kHHHHH khhhhhh kkkkkkk'],
+  palach: [{ k: '#120d12', b: '#a08a62', s: '#9aa878', r: '#8f2f2a', d: '#6f7c52', c: '#4a2a26' }, '....kkkk ...kbbbb ...kbbbb ...kbkbb ...kbbbb .kkkbbkk kssskkss kssssssr ksskssss kddkssrs kddkcccc .kk.cccc ...kcccc ...kccck ...kddk. ..kkkkk.'],
+  eyra: [{ k: '#120d12', c: '#2f5a3a', d: '#1f3d28', m: '#b9bfcc', e: '#ff3a2a', s: '#c9b8b0', g: '#8f7a3a', b: '#3a2f2a' }, '....kkk ...kccc ..kcccc ..kcmmm ..kcmem ..kcsss ..kkccc .kcckcc .kcckcg .kskccc .kckccc kcckddd kcc.kbk kk..kbk'],
+});
 Object.assign(A, {
   helm: [{ k: '#17111b', h: '#aeb4c2', H: '#747b8c', g: '#d9b04a', r: '#a93b2c' }, '....krr ....krr ..kkkkg .khhhhg khhhhhg khhhhhg khhHHHg khHkkkg khHkkkk khhHkkk khhhHkk kHhhhkk .kHhhk. ..kkkk.'],
   chest: [{ k: '#17111b', h: '#aeb4c2', H: '#747b8c', g: '#d9b04a' }, '.kkk... khhhkk. khhhhkk khHhhhh kkkhhhg ..khhhg ..khHHg ..khhhg ..khhHg ..kHHHg ..kgggg ..khhHk .khhHHk .kkkkkk'],
@@ -50,5 +63,5 @@ export function icon(ch, size = 20) {
   const d = g.getImageData(0, 0, size, size); for (let i = 0; i < d.data.length; i += 4) { d.data[i + 3] = d.data[i + 3] > 110 ? 255 : 0; for (let j = 0; j < 3; j++) d.data[i + j] = Math.round(d.data[i + j] / 36) * 36; } g.putImageData(d, 0, 0);
   return icons[k] = c.toDataURL();
 }
-export const LOOKS = { 1: ['#ff8b2e', '#ffe08a'], 2: ['#8fb8ff', '#fff'], 3: ['#d8c39a', '#fff'], 4: ['#b58a5c', '#e8cda0'], 5: ['#7fd8ff', '#eaffff'], 6: ['#c7ccd8', '#fff'], 7: ['#c9bda2', '#fff'], 8: ['#ff5a2e', '#ffd08a'], 9: ['#58e0d8', '#e0fffc'] };
-export const DT = { phys: '#e8dcc0', fire: '#ff8b2e', cold: '#7fd8ff', light: '#b9ccff', foe: '#ff4a2e', up: '#ffe08a', heal: '#7be07b', dark: '#a86be0' };
+export const LOOKS = { 1: ['#ff8b2e', '#ffe08a'], 2: ['#8fb8ff', '#fff'], 3: ['#d8c39a', '#fff'], 4: ['#b58a5c', '#e8cda0'], 5: ['#7fd8ff', '#eaffff'], 6: ['#c7ccd8', '#fff'], 7: ['#c9bda2', '#fff'], 8: ['#ff5a2e', '#ffd08a'], 9: ['#58e0d8', '#e0fffc'], 10: ['#ff3a2a', '#ffd0c0'], 11: ['#8fd14a', '#eaffc0'] };
+export const DT = { phys: '#e8dcc0', fire: '#ff8b2e', cold: '#7fd8ff', light: '#b9ccff', foe: '#ff4a2e', up: '#ffe08a', heal: '#7be07b', dark: '#a86be0', poison: '#8fd14a' };

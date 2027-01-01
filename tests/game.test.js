@@ -27,23 +27,23 @@ test('карта: одинаковая для одного seed, конец и �
 test('бой: каждое умение с каждой руной наносит урон или даёт усиление', () => {
   for (const c in CLASSES) for (const id of CLASSES[c].skills) for (const rune of [undefined, 0, 1, 2]) {
     const h = H.newHero('Т', c); h.level = 30; h.slots = [id, null, null, null]; if (rune !== undefined) h.runes[id] = rune;
-    const s = new Sim(makeMap(42, 1)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id);
+    const s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id);
     const p = s.addPlayer('a', info(h)); p.res = p.s.resMax; p.inv = 99; const e = s.spawn('zombie', p.x + (id === 'trap' ? 20 : 60), p.y, { awake: true }); e.hp = e.mh = 1e7; e.sp = 0; s.input('a', { x: p.x, y: p.y, ax: e.x, ay: e.y }); s.cast('a', 0); const buffed = Object.keys(p.buffs).length; run(s, 3);
     assert.ok(e.hp < 1e7 || buffed, `${id} ${rune}`);
   }
 });
 test('кооператив: раненого поднимают, опыт всем, портал ждёт группу', () => {
-  const s = new Sim(makeMap(7, 1)), a = s.addPlayer('a', info(H.newHero('А', 'warrior'))), b = s.addPlayer('b', info(H.newHero('Б', 'mage'))); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id);
+  const s = new Sim(makeMap(7, 6)), a = s.addPlayer('a', info(H.newHero('А', 'warrior'))), b = s.addPlayer('b', info(H.newHero('Б', 'mage'))); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id);
   assert.ok(s.scale > 1.6); a.inv = 0; a.s.dodge = 0; s.hurt(a, 1e9, 'cold'); assert.ok(a.down); b.x = a.x; b.y = a.y; run(s, 3); assert.ok(!a.down);
   s.kill(s.boss, b); assert.ok(s.drain().ev.some(([to, e]) => to === null && e.k === 'kill' && e.b)); a.x = s.portal.x; a.y = s.portal.y; run(s, 2); assert.ok(!s.finished); b.x = a.x; b.y = a.y; run(s, 1.5); assert.ok(s.finished);
 });
-test('гибель всей группы возвращает к началу', () => { const s = new Sim(makeMap(9, 1)), a = s.addPlayer('a', info(H.newHero('А', 'mage'))); a.inv = 0; a.s.dodge = 0; s.hurt(a, 1e9, 'fire'); const ev = run(s, 3.5); assert.ok(!a.down); assert.ok(ev.some(([, e]) => e.k === 'warp')); });
+test('гибель всей группы возвращает к началу', () => { const s = new Sim(makeMap(9, 6)), a = s.addPlayer('a', info(H.newHero('А', 'mage'))); a.inv = 0; a.s.dodge = 0; s.hurt(a, 1e9, 'fire'); const ev = run(s, 3.5); assert.ok(!a.down); assert.ok(ev.some(([, e]) => e.k === 'warp')); });
 test('добыча: вещей немного, легендарные редки, владыка всегда что-то оставляет', () => {
   let n = 0, leg = 0; for (let i = 0; i < 20000; i++) for (const it of H.rollDrops('mob', 5, 0, 'mage')) { n++; if (it.rar === 3) leg++; }
   assert.ok(n > 280 && n < 530, n); assert.ok(leg < 15, leg); for (let i = 0; i < 50; i++) { assert.ok(H.rollDrops('boss', 5, 0, 'mage')[0].rar >= 2); assert.ok(H.rollDrops('guard', 5, 0, 'mage').length >= 1); }
 });
 test('кооператив: враги крепнут с каждым игроком и слабеют, когда он уходит', () => {
-  const s = new Sim(makeMap(11, 3)), e = s.boss, hp = e.mh, dmg = e.dmg, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6 * b, `${a} ${b}`); s.addPlayer('a', info(H.newHero('А', 'mage'))); near(e.mh, hp); near(e.dmg, dmg);
+  const s = new Sim(makeMap(11, 6)), e = s.boss, hp = e.mh, dmg = e.dmg, near = (a, b) => assert.ok(Math.abs(a - b) < 1e-6 * b, `${a} ${b}`); s.addPlayer('a', info(H.newHero('А', 'mage'))); near(e.mh, hp); near(e.dmg, dmg);
   s.addPlayer('b', info(H.newHero('Б', 'mage'))); near(e.mh, hp * 2); near(e.dmg, dmg * 1.4); s.addPlayer('c', info(H.newHero('В', 'mage'))); near(e.mh, hp * 3); near(e.dmg, dmg * 1.8); s.removePlayer('b'); s.removePlayer('c'); near(e.mh, hp); near(e.dmg, dmg);
 });
 test('характеристики: очки за уровень, мана мага растёт от интеллекта, старые герои получают очки', () => {
@@ -55,7 +55,7 @@ test('пассивные навыки: каждый есть в дереве и 
   const ps = Object.values(NODES).filter((n) => n.t === 'passive'); assert.equal(ps.length, 18); assert.equal(new Set(ps.map((n) => n.pw)).size, 18);
   const src = Sim.toString(); for (const n of ps) assert.ok(src.includes(`w.${n.pw}`) || src.includes(`pw.${n.pw}`), n.pw);
   const all = Object.values(NODES); for (const n of ps) for (const m of all) if (m !== n) assert.ok(Math.hypot(n.x - m.x, n.y - m.y) > 38, `${n.id} ${m.id}`);
-  const arena = (cls, pw) => { const h = H.newHero('Т', cls), s = new Sim(makeMap(42, 1)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(h)); p.s.dodge = 0; p.s.crit = 0; p.inv = 0; if (pw) p.s.pw[pw] = 1; const foe = (dx) => { const e = s.spawn('zombie', p.x + dx, p.y, { awake: true }); e.hp = e.mh = 1e6; e.sp = 0; e.dmg = 0; return e; }; return { s, p, foe }; };
+  const arena = (cls, pw) => { const h = H.newHero('Т', cls), s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(h)); p.s.dodge = 0; p.s.crit = 0; p.inv = 0; if (pw) p.s.pw[pw] = 1; const foe = (dx) => { const e = s.spawn('zombie', p.x + dx, p.y, { awake: true }); e.hp = e.mh = 1e6; e.sp = 0; e.dmg = 0; return e; }; return { s, p, foe }; };
   const swing = (pw, n) => { const { s, p, foe } = arena('warrior', pw), e = foe(50); p.ax = e.x; p.ay = e.y; if (pw === 'runeblade') p.rune = 1; for (let i = 0; i < n; i++) s.strike(p); return 1e6 - e.hp; };
   assert.ok(swing('third', 3) > swing('', 3) * 1.15); assert.ok(swing('runeblade', 1) > swing('', 1) * 1.5); assert.ok(swing('firststrike', 1) > swing('', 1) * 1.2); assert.ok(swing('arc', 40) > swing('', 40) * 1.05);
   { const { s, p } = arena('mage', 'insight'); p.res = 1e3; for (let i = 0; i < 5; i++) { p.cds = {}; if (i === 4) p.res = 0; s.cast('a', 0); } assert.equal(p.casts, 5); }
@@ -80,5 +80,39 @@ test('сила даёт здоровье, ловкость — скорость 
   const [w, m, r] = ['warrior', 'mage', 'ranger'].map((c) => H.sheetAttack(H.newHero('Т', c))); assert.ok(w.hit > r.hit && r.hit > m.hit); assert.ok(r.rate > w.rate && w.rate > m.rate); assert.equal(H.derive(H.newHero('Т', 'mage')).critm, 1.5); assert.deepEqual([1, 4, 5, 7, 10].map(hasSmith), [false, false, true, false, true]);
 });
 test('удары не дают ману, посох бьёт вблизи, зелье возвращает половину запаса', () => {
-  for (const c in CLASSES) { const s = new Sim(makeMap(42, 1)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(H.newHero('Т', c))), e = s.spawn('zombie', p.x + 50, p.y, { awake: true }); e.hp = e.mh = 1e6; p.ax = e.x; p.ay = e.y; p.res = 0; s.strike(p); if (c === 'mage') { assert.ok(e.hp < 1e6); assert.equal(s.projs.size, 0); } for (const q of s.projs.values()) s.hit(e, q.a); assert.ok(e.hp < 1e6); assert.equal(p.res, 0); s.manaPotion('a'); assert.equal(p.res, p.s.resMax / 2); }
+  for (const c in CLASSES) { const s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(H.newHero('Т', c))), e = s.spawn('zombie', p.x + 50, p.y, { awake: true }); e.hp = e.mh = 1e6; p.ax = e.x; p.ay = e.y; p.res = 0; s.strike(p); if (c === 'mage') { assert.ok(e.hp < 1e6); assert.equal(s.projs.size, 0); } for (const q of s.projs.values()) s.hit(e, q.a); assert.ok(e.hp < 1e6); assert.equal(p.res, 0); s.manaPotion('a'); assert.equal(p.res, p.s.resMax / 2); }
+});
+// ───── первый акт
+import { LEVELS, TALES } from '../js/story.js';
+import { ENEMIES } from '../js/data.js';
+import { readFileSync } from 'node:fs';
+test('сюжет: уровни проходимы, состав известен, реплики и рисунки на месте', () => {
+  const art = readFileSync(new URL('../js/sprites.js', import.meta.url), 'utf8');
+  for (const d of [1, 2, 3, 4, 5]) { const l = LEVELS[d]; assert.ok(TALES['in' + d]); for (const k of [...Object.keys(l.kinds), ...(l.goal.waves || []).flat()]) { assert.ok(ENEMIES[k], k); assert.ok(art.includes(`  ${k}: [{`), k); }
+    for (let i = 1; i < 60; i++) { const m = makeMap(i * 7919, d), f = field(m, [[Math.floor(m.start[0] / T), Math.floor(m.start[1] / T)]]); for (const [n, x, y] of [['end', ...m.end], ['check', ...m.check], ...m.props.map((p) => [p.k, p.x, p.y]), ...m.packs.map((p) => ['pack', p.x, p.y]), ...m.graves.map((p) => ['grave', p.x, p.y])]) { assert.ok(!solid(m, x, y), `${d} ${i} ${n}`); assert.ok(f[Math.floor(y / T) * m.N + Math.floor(x / T)] >= 0, `${d} ${i} ${n}`); } assert.deepEqual(makeMap(i * 7919, d).g, m.g); assert.ok(Math.hypot(m.check[0] - m.end[0], m.check[1] - m.end[1]) > 300); } }
+  for (const b of art.matchAll(/^ {2}\w+: \[\{.*?\}, ?\s*'([^']+)'\]/gm)) assert.equal(new Set(b[1].split(' ').map((r) => r.length)).size, 1, b[0].slice(0, 20));
+});
+const solo = (d, cls = 'warrior', n = 1) => { const s = new Sim(makeMap(77, d)); for (const e of [...s.enemies.values()]) if (!e.boss && !e.altar) s.enemies.delete(e.id); const ps = Array.from({ length: n }, (_, i) => s.addPlayer('p' + i, info(H.newHero('И' + i, cls)))); for (const p of ps) p.inv = 1e9; return { s, ps, p: ps[0] }; };
+const slay = (s, p) => { for (const e of [...s.enemies.values()]) if (e.wave && !e.bur) s.kill(e, p); };
+test('засада: волны встают из могил, потом открывается портал', () => {
+  for (const d of [1, 2]) { const { s, p } = solo(d); [p.x, p.y] = s.map.end; let ev = run(s, 3); assert.ok(ev.some(([, e]) => e.k === 'tale')); assert.ok([...s.enemies.values()].some((e) => e.wave)); for (let i = 0; i < 12 && !s.done; i++) { slay(s, p); ev = ev.concat(run(s, 1)); } assert.ok(s.portal, 'портал'); assert.equal(ev.filter(([, e]) => e.k === 'clear').length, 1); }
+});
+test('алтари: три волны, портал только после последней', () => {
+  const { s, p } = solo(4), al = [...s.enemies.values()].filter((e) => e.altar); assert.equal(al.length, 3);
+  al.forEach((a, i) => { p.x = a.x; p.y = a.y + 60; s.kill(a, p); run(s, 2); assert.ok(!s.done); assert.ok([...s.enemies.values()].some((e) => e.wave)); slay(s, p); run(s, .2); assert.equal(s.done, i === 2); });
+});
+test('палач и Эйра: вторая фаза один раз, после победы чисто, реплики звучат', () => {
+  for (const [d, id] of [[3, 'palach'], [5, 'eyra']]) for (const n of [1, 2]) {
+    const { s, ps, p } = solo(d, 'warrior', n), b = s.boss; assert.equal(b.story, id); ps.forEach((q, i) => { q.x = b.x + (i ? 220 : -120); q.y = b.y + 90; }); let ev = run(s, 20); assert.ok(ev.some(([, e]) => e.k === 'tale' && e.id === id));
+    b.hp = b.mh * .45; ev = run(s, 12); assert.equal(b.phase, 1); if (id === 'eyra') { assert.equal(ev.filter(([, e]) => e.id === 'eyra50').length, 1); assert.ok(s.props.filter((o) => o.k === 'urn').every((o) => o.open)); }
+    s.kill(b, p); ev = s.drain().ev; assert.ok(ev.some(([, e]) => e.k === 'kill' && ENEMIES[e.t] && e.b)); assert.ok(s.portal); run(s, 4); assert.ok(![...s.zones].some((z) => z.foe && z.dt !== 'poison'));
+  }
+});
+test('крюк палача подтягивает героя, щит закрывает спереди', () => {
+  { const { s, p } = solo(3), b = s.boss; let got = false; for (let i = 0; i < 40 && !got; i++) { p.inv = 0; p.s.dodge = 0; p.hp = p.s.maxHp = 1e6; p.x = b.x + 230; p.y = b.y; b.sp = 0; got = run(s, 1).some(([to, e]) => to === 'p0' && e.k === 'leap'); } assert.ok(got); }
+  const { s, p } = solo(4), e = s.spawn('shield', p.x + 60, p.y, { awake: true }); e.hp = e.mh = 1e6; p.s.crit = 0; const blow = (face) => { e.face = face; const h = e.hp; for (let i = 0; i < 20; i++) s.hit(e, { p, dt: 'phys', tags: [], mul: 1 }); return h - e.hp; }; assert.ok(blow(Math.PI) < blow(0) * .5);
+});
+test('гибель у босса возвращает к стоянке перед ним, бой начинается заново', () => {
+  const { s, p } = solo(5), b = s.boss; p.x = b.x - 150; p.y = b.y + 60; run(s, 2); b.hp = b.mh * .3; run(s, 1); assert.equal(b.phase, 1); p.inv = 0; p.s.dodge = 0; s.hurt(p, 1e9, 'cold'); run(s, 3.3);
+  assert.ok(!p.down); assert.ok(Math.hypot(p.x - s.map.check[0], p.y - s.map.check[1]) < 60); assert.equal(b.hp, b.mh); assert.equal(b.phase, 0); assert.ok(s.props.every((o) => o.k !== 'urn' || !o.open)); assert.ok(![...s.enemies.values()].some((e) => e.minion));
 });

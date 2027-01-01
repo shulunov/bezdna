@@ -4,6 +4,7 @@ import { initTap } from './tap.js';
 import { newHero, validHero, derive, addXp, points, attrPoints, skillCost, rollDrops, KILLS_PER_POTION, BAG, RARITY, skillOpen } from './hero.js';
 import { makeMap, move, sees } from './map.js';
 import { Sim } from './sim.js';
+import { ACTS, TALES, levelOf } from './story.js';
 import { Renderer } from './render.js';
 import { Host, Guest } from './net.js';
 import { sprite, icon, DT } from './sprites.js';
@@ -53,15 +54,18 @@ function playFx(list) {
       case 'aura': v.auras = v.auras.filter((q) => q.id !== a || q.k !== b); v.auras.push({ id: a, k: b, r: c, end: t + d, dt: e }); break;
       case 'heal': v.burst(a, b, '#7be07b', 14, 80); break;
       case 'up': v.burst(a, b, '#ffe08a', 18, 110); break;
+      case 'ghost': v.fx.push({ k, x: a, y: b, art: c, t0: t, dur: 2.6 }); break;
+      case 'mark': { const p = v.players.get(a); if (p) p.markT = t + b; if (a === myId) toast('Метка охотницы: мертвецы идут за вами'); break; }
+      case 'wipe': v.zones = []; v.teles = []; v.lines = []; break;
       case 'sw': { const p = v.players.get(a); if (p) p.sw = t; break; }
     } }
 }
 function applySnap(s, direct) {
-  const v = view, seen = new Set(); v.props = s.pr; v.traps = s.tr; v.portal = s.po; v.boss = s.b; v.me = s.me; v.left = s.left;
+  const v = view, seen = new Set(); v.props = s.pr; v.traps = s.tr; v.portal = s.po; v.boss = s.b; v.goal = s.q; v.me = s.me; v.left = s.left;
   const put = (map, id, x, y) => { seen.add(id); let o = map.get(id); if (!o) map.set(id, o = { id, x, y, tx: x, ty: y, mv: 0 }); if (Math.hypot(x - o.tx, y - o.ty) > (direct ? .3 : 1)) o.mv = v.t + .15; o.tx = x; o.ty = y; if (direct || Math.hypot(x - o.x, y - o.y) > 260) { o.x = x; o.y = y; } return o; };
   for (const [id, x, y, ax, ay, hp, mh, rs, rm, f, rev, level] of s.p) { const o = put(v.players, id, x, y), i = roster.get(id); Object.assign(o, { ax, ay, hp, mh, rs, rm, f, rev, level, cls: i?.cls || hero.cls, name: i?.name || '' }); }
   for (const id of v.players.keys()) if (!seen.has(id)) v.players.delete(id); seen.clear();
-  for (const [id, k, x, y, hp, f, size, aff] of s.e) Object.assign(put(v.enemies, id, x, y), { k, hp, f, size, aff }); for (const id of v.enemies.keys()) if (!seen.has(id)) v.enemies.delete(id);
+  for (const [id, k, x, y, hp, f, size, aff, face] of s.e) Object.assign(put(v.enemies, id, x, y), { k, hp, f, size, aff, face }); for (const id of v.enemies.keys()) if (!seen.has(id)) v.enemies.delete(id);
 }
 function tickView(dt) {
   const v = view; v.t += dt; const k = 1 - Math.exp(-dt * 15); if (!sim) for (const m of [v.players, v.enemies]) for (const o of m.values()) { o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; }
@@ -89,7 +93,11 @@ function onEvent(e) {
   switch (e.k) {
     case 'kill': { hero.kills++; if ((potions < 3 || manaPots < 3) && ++charge >= (e.b ? 1 : KILLS_PER_POTION)) { charge = 0; morePotions(); } const up = addXp(hero, mobXp(e.d) * ENEMIES[e.t].xp * (e.b ? (e.b > 1 ? 30 : 14) : e.el ? 5 : 1) * (1 + stats.t.xp)); dirty = true;
       loot(e.x, e.y, e.d, e.b > 1 ? 'boss' : e.b ? 'guard' : e.el ? 'elite' : 'mob'); if (up) { toast(`Уровень ${hero.level}`, 1); const sk = CLASSES[hero.cls].skills.find((s) => SKILLS[s].lvl <= hero.level && SKILLS[s].lvl > hero.level - up); if (sk) toast(`Новое умение: ${SKILLS[sk].n}`); view.burst(me.x, me.y, '#ffe08a', 40, 200); sound('level'); changed(); }
-      if (e.b) { hero.depth = Math.max(hero.depth, e.d + 1); save(); toast('Страж повержен. Войдите в портал', 1); } break; }
+      if (e.b) { hero.depth = Math.max(hero.depth, e.d + 1); save(); toast(levelOf(e.d) ? 'Путь открыт. Войдите в портал' : 'Страж повержен. Войдите в портал', 1); } break; }
+    case 'clear': { // уровень без босса: награда как за стража
+      const up = addXp(hero, mobXp(e.d) * 14 * (1 + stats.t.xp)); loot(e.x, e.y, e.d, 'guard'); hero.depth = Math.max(hero.depth, e.d + 1); save(); toast('Путь открыт. Войдите в портал', 1); if (up) { toast(`Уровень ${hero.level}`, 1); sound('level'); changed(); } break; }
+    case 'crate': { view.burst(e.x, e.y, '#8a5a2e', 12, 90); sound('hit'); const x = Math.random(), put = (o) => view.drops.push({ x: e.x, y: e.y, l: 0, ...o }); if (x < .35) put({ gold: Math.round((2 + Math.random() * 4) * 1.07 ** e.d) }); else if (x < .43) { if (potions < 3 || manaPots < 3) { morePotions(); toast('Нашли зелья'); } } else if (x < .45) { const item = rollDrops('chest', e.d, stats.t.mf, hero.cls)[0]; if (item) put({ item }); } break; }
+    case 'tale': tell(e.id); break;
     case 'chest': loot(e.x, e.y, e.d, 'chest'); morePotions(); sound('rare'); break;
     case 'leap': me.leap = { x0: me.x, y0: me.y, x: e.x, y: e.y, t: 0, d: e.t }; sound('dash'); break;
     case 'warp': me.x = e.x; me.y = e.y; me.leap = me.dash = null; potions = manaPots = 3; break;
@@ -134,7 +142,7 @@ const cursor = () => [mouse.x / R.z + (R.cam?.x0 || 0), mouse.y / R.z + (R.cam?.
 let foe = null, foeD = 0;
 function aim(skill) { if (mouse.used && (skill || mouse.down)) return cursor(); if (foe) return [foe.x, foe.y]; return [me.x + me.fx * 200, me.y + me.fy * 200]; }
 // aim — как далеко целятся умения, если обычная атака ближняя
-function findFoe() { foe = null; const c = CLASSES[hero.cls]; let b = c.aim || c.basic.range + 60; for (const e of view.enemies.values()) { const d = Math.hypot(e.x - me.x, e.y - me.y) - 14 * e.size; if (d < b && sees(R.map, me.x, me.y, e.x, e.y)) { foeD = b = d; foe = e; } } }
+function findFoe() { foe = null; const c = CLASSES[hero.cls]; let b = c.aim || c.basic.range + 60; for (const e of view.enemies.values()) { if (e.f & 256) continue; const d = Math.hypot(e.x - me.x, e.y - me.y) - 14 * e.size; if (d < b && sees(R.map, me.x, me.y, e.x, e.y)) { foeD = b = d; foe = e; } } }
 // Торговля доступна в лагере и в начальной комнате глубины
 const atShop = () => { if (!playing) return true; const o = R.map.rooms[0], x = me.x / 48, y = me.y / 48; return x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h; };
 // Кузнец стоит рядом с торговцем, но только на каждой пятой глубине
@@ -146,11 +154,18 @@ function moveMe(dt) {
   if (isOpen() || screen.innerHTML) return; const [x, y] = dir(), l = Math.hypot(x, y); if (l < .15) return; me.moving = true; me.fx = x / l; me.fy = y / l; const sp = stats.speed * (view.me?.ms || 1) * dt; move(R.map, me, x * sp, y * sp, 13);
 }
 
+// ───── сюжет: реплики по очереди, касание листает дальше
+let lines = [], lineT = 0;
+function tell(id) { const l = TALES[id]; if (!l) return; if (id.startsWith('in')) lines = []; const idle = !lines.length; lines.push(...l); if (idle) nextLine(true); }
+function nextLine(first) { if (!first) lines.shift(); const e = $('#tale'), l = lines[0]; clearTimeout(lineT); e.hidden = !l; if (!l) return; e.innerHTML = `${l[0] ? `<b>${esc(l[0])}</b>` : ''}<span>${esc(l[1])}</span>`; lineT = setTimeout(nextLine, 2600 + l[1].length * 55); }
+$('#tale').onclick = () => nextLine();
+function actCard(d) { const l = levelOf(d), e = $('#act'); e.hidden = !l; if (!l) return; e.innerHTML = `<small>Акт ${'I'.repeat(l.act)}. ${ACTS[l.act]}</small><b>${l.n}</b><small>Глубина ${d}, ${l.where}</small>`; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
+
 // ───── уровень и цикл
 const roster = new Map(); // id → {name, cls}
 function enter(depth, seed, e, start) {
   epoch = e; for (const q of view.drops) take(q, true); const map = makeMap(seed, depth); R.setMap(map); Object.assign(view, { zones: [], teles: [], lines: [], traps: [], drops: [], fx: [], parts: [], floats: [], auras: [], props: '', portal: null, boss: null }); for (const m of [view.players, view.enemies, view.projs]) m.clear();
-  [me.x, me.y] = start || map.start; me.leap = me.dash = null; potions = manaPots = 3; charge = 0; playing = true; screen.innerHTML = ''; hud.hidden = false; $('#depth').textContent = `Глубина ${depth}`; toast(`Глубина ${depth}: ${biomeOf(depth).n}${isBossDepth(depth) ? '. Здесь ждёт владыка' : ''}`, 1); if (hasSmith(depth)) toast('Рядом с торговцем работает кузнец'); drawSkills(); badges(); save(); return map;
+  [me.x, me.y] = start || map.start; me.leap = me.dash = null; potions = manaPots = 3; charge = 0; playing = true; screen.innerHTML = ''; hud.hidden = false; $('#depth').textContent = `Глубина ${depth}`; actCard(depth); lines = []; nextLine(true); if (levelOf(depth)) tell('in' + depth); else toast(`Глубина ${depth}: ${biomeOf(depth).n}${isBossDepth(depth) ? '. Здесь ждёт владыка' : ''}`, 1); if (hasSmith(depth)) toast('Рядом с торговцем работает кузнец'); drawSkills(); badges(); save(); return map;
 }
 function hostLevel(depth) {
   const seed = Math.floor(Math.random() * 2 ** 31), map = enter(depth, seed, epoch + 1); sim = new Sim(map); roster.set(myId, { name: hero.name, cls: hero.cls }); const p = sim.addPlayer(myId, info()); me.x = p.x; me.y = p.y;
@@ -191,6 +206,7 @@ function drawHud() {
   hero.slots.forEach((s, i) => { if (!s || !b[i]) return; const sk = SKILLS[s], cd = m?.cd[i] || 0, rn = hero.runes[s] != null && sk.runes[hero.runes[s]].p.cd || sk.cd; b[i].children[1].style.setProperty('--k', clamp(cd / (rn / (m?.cdr || 1)), 0, 1)); b[i].children[2].textContent = cd > .9 ? Math.ceil(cd) : ''; b[i].classList.toggle('poor', !stats.pw.bloodcast && p.rs < skillCost(sk.cost, hero.level)); });
   if (b[4]) b[4].children[1].style.setProperty('--k', clamp(me.dashCd / 1.8, 0, 1)); if (b[5]) { b[5].children[2].textContent = potions; b[5].classList.toggle('poor', !potions); } if (b[6]) { b[6].children[2].textContent = manaPots; b[6].classList.toggle('poor', !manaPots); }
   const mates = [...view.players.values()].filter((q) => isTouch || q.id !== myId).sort((a, q) => (q.id === myId) - (a.id === myId)); $('#party').innerHTML = mates.map((q) => `<div class="mate" ><b>${esc(q.name)}, ${q.level}${q.f & 1 ? ' (ранен)' : ''}</b><div><i style="width:${q.hp / q.mh * 100}%"></i></div><div><i class="r" style="width:${q.rs / q.rm * 100}%"></i></div></div>`).join('');
+  const go = $('#goal'), gt = view.boss ? '' : view.goal || ''; if (go.textContent !== gt) go.textContent = gt;
   const bo = $('#boss'); bo.hidden = !view.boss; if (view.boss) { bo.children[0].textContent = view.boss[0]; $('#boss i').style.width = view.boss[1] * 100 + '%'; }
 }
 
@@ -214,7 +230,7 @@ async function joinRoom(code) {
     }, close: () => leave('Связь с ведущим потеряна') });
   await g.join(code); guest = g; myId = g.id; g.send({ k: 'hi', info: info() }); waiting();
 }
-function leave(msg) { for (const q of view.drops) take(q, true); view.drops = []; playing = false; sim = null; closePanel(); hud.hidden = true; host?.stop(); guest?.stop(); host = guest = null; guests.clear(); roster.clear(); myId = 'H'; epoch = 0; save(); camp(msg); }
+function leave(msg) { lines = []; nextLine(true); for (const q of view.drops) take(q, true); view.drops = []; playing = false; sim = null; closePanel(); hud.hidden = true; host?.stop(); guest?.stop(); host = guest = null; guests.clear(); roster.clear(); myId = 'H'; epoch = 0; save(); camp(msg); }
 
 // ───── экраны
 const show = (html) => { screen.innerHTML = `<div class="card">${html}</div>`; screen.scrollTop = 0; }, on = (q, f) => { const e = screen.querySelector(q); if (e) e.onclick = f; };
@@ -236,7 +252,7 @@ function camp(msg) {
   depth = hero.depth; const p = points(hero); show(`<h2>${esc(hero.name)}, ${CLASSES[hero.cls].n.toLowerCase()} ${hero.level} уровня</h2>${msg ? `<p class="err">${esc(msg)}</p>` : ''}<div class="row"><button id="i">Вещи</button><button id="h">Герой${attrPoints(hero) > 0 ? ` (${attrPoints(hero)})` : ''}</button><button id="t">Таланты${p > 0 ? ` (${p})` : ''}</button><button id="s">Умения</button></div>
   <div class="row"><button id="dm" aria-label="Глубина меньше">−</button><b style="text-align:center" id="dn"></b><button id="dp" aria-label="Глубина больше">+</button></div><button id="solo" class="main">Играть одному</button><button id="host">Создать комнату для друзей</button><div class="row" style="flex-wrap:nowrap"><input id="code" maxlength="5" placeholder="Код комнаты" autocapitalize="characters" autocomplete="off" aria-label="Код комнаты"><button id="join" style="flex:0 0 auto">Войти</button></div><p class="err" id="err"></p>
   <div class="row"><button id="back">К героям</button><button id="exp">Скопировать героя</button><button id="del">Удалить</button></div>`);
-  const dn = () => { $('#dn').textContent = `Глубина ${depth}: ${biomeOf(depth).n}`; $('#dm').disabled = depth <= 1; $('#dp').disabled = depth >= hero.depth; }; dn(); on('#dm', () => { depth--; dn(); }); on('#dp', () => { depth++; dn(); }); on('#i', () => openPanel('items')); on('#h', () => openPanel('hero')); on('#t', () => openPanel('tree')); on('#s', () => openPanel('skills'));
+  const dn = () => { $('#dn').textContent = `Глубина ${depth}: ${levelOf(depth)?.n || biomeOf(depth).n}`; $('#dm').disabled = depth <= 1; $('#dp').disabled = depth >= hero.depth; }; dn(); on('#dm', () => { depth--; dn(); }); on('#dp', () => { depth++; dn(); }); on('#i', () => openPanel('items')); on('#h', () => openPanel('hero')); on('#t', () => openPanel('tree')); on('#s', () => openPanel('skills'));
   on('#solo', () => hostLevel(depth)); on('#back', title); const err = (t) => { const e = $('#err'); if (e) e.textContent = t; }, busy = (b, t) => { screen.querySelectorAll('button').forEach((x) => x.disabled = b); err(t); if (!b) dn(); };
   on('#host', async () => { busy(true, 'Создаю комнату…'); try { await openRoom(); lobby(true); } catch (e) { busy(false, e.message); } });
   on('#join', async () => { busy(true, 'Соединяюсь, это до 20 секунд…'); try { await joinRoom($('#code').value); } catch (e) { busy(false, e.message); } }); if (invite) { $('#code').value = invite; invite = ''; }

@@ -1,5 +1,5 @@
 // Все игровые данные: характеристики, классы, умения, враги. Доли: 0.1 = 10%.
-export const VERSION = 2; // версия сетевого протокола: ведущий и гости должны совпадать
+export const VERSION = 3; // версия сетевого протокола: ведущий и гости должны совпадать
 export const MAX_LEVEL = 70;
 
 const P = (n) => (v) => `${v > 0 ? '+' : '−'}${+(Math.abs(v) * 100).toFixed(1)}% ${n}`;
@@ -132,6 +132,15 @@ export const ENEMIES = {
   brute: { n: 'Громила', hp: 3.4, dmg: 2.1, sp: 58, r: 21, ai: 'slam', xp: 3, w: 2.2, min: 2 },
   imp: { n: 'Бес', hp: .8, dmg: 1.1, sp: 92, r: 12, ai: 'shoot', dt: 'fire', look: 8, xp: 1.3, w: 4, min: 5 },
   shaman: { n: 'Шаман', hp: 1.4, dmg: 1, sp: 62, r: 14, ai: 'sham', dt: 'cold', look: 9, xp: 2.2, w: 1.4, min: 4 },
+  // Первый акт: w и min не нужны, состав задаёт js/story.js
+  rotter: { n: 'Разлагающийся', hp: 2.3, dmg: 1.3, sp: 46, r: 17, ai: 'walk', xp: 1.8, w: 0, min: 1e9 },
+  crawler: { n: 'Ползун', hp: .45, dmg: .6, sp: 140, r: 11, ai: 'walk', xp: .6, w: 0, min: 1e9 },
+  skel: { n: 'Скелет-мечник', hp: .9, dmg: 1.05, sp: 92, r: 13, ai: 'walk', flank: 1, xp: 1.1, w: 0, min: 1e9 },
+  infected: { n: 'Заражённый', hp: 1.1, dmg: 1, sp: 66, r: 15, ai: 'walk', burst: 1, xp: 1.3, w: 0, min: 1e9 },
+  shield: { n: 'Мертвец со щитом', hp: 1.8, dmg: 1.1, sp: 62, r: 16, ai: 'walk', guard: 1, xp: 2, w: 0, min: 1e9 },
+  reaper: { n: 'Скелет с секирой', hp: 2.4, dmg: 2, sp: 60, r: 18, ai: 'slam', xp: 2.6, w: 0, min: 1e9 },
+  priest: { n: 'Проклятый священник', hp: 1.3, dmg: .9, sp: 60, r: 14, ai: 'shoot', raise: 1, dt: 'poison', look: 11, xp: 2.4, w: 0, min: 1e9 },
+  altar: { n: 'Алтарь', hp: 6, dmg: 0, sp: 0, r: 26, ai: 'altar', xp: 3, w: 0, min: 1e9 },
 };
 export const BOSSES = [
   { n: 'Палач', sp: 88, r: 32, moves: ['charge', 'slam', 'summon'], dt: 'phys', art: 'b0' },
@@ -148,7 +157,8 @@ export const BIOMES = [
   { n: 'Ледяные залы', floor: ['#1f2936', '#233040', '#1b2430'], wall: '#466079', top: '#5e7f9d', dark: '#080b10' },
   { n: 'Пепельная бездна', floor: ['#2f1d1a', '#35211d', '#291916'], wall: '#663329', top: '#854436', dark: '#100706' },
 ];
-export const biomeOf = (depth) => BIOMES[Math.floor((depth - 1) / 5) % BIOMES.length];
+const GRAVE = { n: 'Кладбище', floor: ['#26301f', '#2a3422', '#222b1d'], wall: '#3a4430', top: '#1a2117', dark: '#0d120c' }, CHAPEL = { n: 'Часовня', floor: ['#2d2a33', '#322e38', '#28252e'], wall: '#54495a', top: '#6a5c6e', dark: '#0c0a0f' };
+export const biomeOf = (depth) => depth === 4 ? CHAPEL : depth <= 5 ? GRAVE : BIOMES[Math.floor((depth - 1) / 5) % BIOMES.length];
 export const SMITH_EVERY = 5; // кузнец стоит рядом с торговцем на каждой пятой глубине
 export const hasSmith = (d) => d % SMITH_EVERY === 0;
 export const isBossDepth = (d) => d % 5 === 0;
