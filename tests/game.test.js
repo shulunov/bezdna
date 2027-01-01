@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CLASSES, SKILLS, STATS, POWERS, xpNeed } from '../js/data.js';
+import { CLASSES, SKILLS, STATS, POWERS, xpNeed, hasSmith } from '../js/data.js';
 import { NODES, START, pathTo, connected, canRefund } from '../js/tree.js';
 import * as H from '../js/hero.js';
 import { makeMap, field, solid, T } from '../js/map.js';
@@ -77,7 +77,7 @@ test('сила даёт здоровье, ловкость — скорость 
     assert.ok(s.maxHp > a.maxHp && s.regen > a.regen && s.armor === a.armor); assert.ok(d.aspd > a.aspd && d.armor > a.armor && d.maxHp === a.maxHp && d.crit === 0); assert.ok(i.resMax > a.resMax && i.resRegen > a.resRegen);
     for (const [k, x] of Object.entries({ str: s, dex: d, int: i })) assert.equal(x.atk > a.atk, k === CLASSES[c].main);
   }
-  const [w, m, r] = ['warrior', 'mage', 'ranger'].map((c) => H.sheetAttack(H.newHero('Т', c))); assert.ok(w.hit > r.hit && r.hit > m.hit); assert.ok(r.rate > w.rate && w.rate > m.rate);
+  const [w, m, r] = ['warrior', 'mage', 'ranger'].map((c) => H.sheetAttack(H.newHero('Т', c))); assert.ok(w.hit > r.hit && r.hit > m.hit); assert.ok(r.rate > w.rate && w.rate > m.rate); assert.equal(H.derive(H.newHero('Т', 'mage')).critm, 1.5); assert.deepEqual([1, 4, 5, 7, 10].map(hasSmith), [false, false, true, false, true]);
 });
 test('удары не дают ману, посох бьёт вблизи, зелье возвращает половину запаса', () => {
   for (const c in CLASSES) { const s = new Sim(makeMap(42, 1)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(H.newHero('Т', c))), e = s.spawn('zombie', p.x + 50, p.y, { awake: true }); e.hp = e.mh = 1e6; p.ax = e.x; p.ay = e.y; p.res = 0; s.strike(p); if (c === 'mage') { assert.ok(e.hp < 1e6); assert.equal(s.projs.size, 0); } for (const q of s.projs.values()) s.hit(e, q.a); assert.ok(e.hp < 1e6); assert.equal(p.res, 0); s.manaPotion('a'); assert.equal(p.res, p.s.resMax / 2); }

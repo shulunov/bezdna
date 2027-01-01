@@ -1,5 +1,5 @@
 // Связывает всё: экраны, управление, игровой цикл, кооператив.
-import { CLASSES, SKILLS, ENEMIES, mobXp, xpNeed, MAX_LEVEL, isBossDepth, biomeOf, VERSION } from './data.js';
+import { CLASSES, SKILLS, ENEMIES, mobXp, xpNeed, MAX_LEVEL, isBossDepth, hasSmith, biomeOf, VERSION } from './data.js';
 import { initTap } from './tap.js';
 import { newHero, validHero, derive, addXp, points, attrPoints, skillCost, rollDrops, KILLS_PER_POTION, BAG, RARITY, skillOpen } from './hero.js';
 import { makeMap, move, sees } from './map.js';
@@ -101,14 +101,14 @@ const info = () => ({ name: hero.name, cls: hero.cls, level: hero.level, s: stat
 function changed() { stats = derive(hero); save(); if (playing) { if (sim) sim.setInfo(myId, info()); else guest?.send({ k: 'info', info: info() }); drawSkills(); } if (isOpen()) refresh(); badges(); }
 const badges = () => { const at = attrPoints(hero), h = $('#bHero em'); h.hidden = at <= 0; h.textContent = at; const n = points(hero); const e = $('#bTree em'); e.hidden = n <= 0; e.textContent = n; const open = CLASSES[hero.cls].skills.filter((s) => skillOpen(hero, s) && !hero.slots.includes(s)).length, sEl = $('#bSkills em'); sEl.hidden = !(open && hero.slots.includes(null)); sEl.textContent = open; };
 function toast(html, big) { const p = document.createElement('p'); p.innerHTML = html; if (big) p.className = 'big'; $('#toasts').append(p); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => p.remove(), 3200); }
-initUI({ get hero() { return hero; }, opts, saveOpts, changed, sound, get shop() { return atShop(); }, closed() { if (!playing && $('#solo')) camp(); } });
+initUI({ get hero() { return hero; }, opts, saveOpts, changed, sound, get shop() { return atShop(); }, get smith() { return atSmith(); }, closed() { if (!playing && $('#solo')) camp(); } });
 
 // ───── управление
 const me = { x: 0, y: 0, ax: 1, ay: 0, moving: false, dash: null, leap: null, dashCd: 0, fx: 1, fy: 0 }; let potions = 3, manaPots = 3, charge = 0;
 const keys = new Set(), mouse = { x: 0, y: 0, down: false, used: false }, stick = { id: null, x: 0, y: 0 };
 const typing = (e) => /INPUT|TEXTAREA/.test(e.target.tagName);
 addEventListener('keydown', (e) => {
-  if (typing(e) || !playing) return; if (e.code === 'Escape') { if (isOpen()) closePanel(); else pauseMenu(); return; } if (e.repeat || e.metaKey || e.ctrlKey) return; const pn = { KeyI: 'hero', KeyC: 'hero', KeyT: 'tree', KeyK: 'skills' }[e.code]; if (pn && !screen.innerHTML) { openPanel(pn); return; }
+  if (typing(e) || !playing) return; if (e.code === 'Escape') { if (isOpen()) closePanel(); else pauseMenu(); return; } if (e.repeat || e.metaKey || e.ctrlKey) return; const pn = { KeyI: 'items', KeyC: 'hero', KeyT: 'tree', KeyK: 'skills' }[e.code]; if (pn && !screen.innerHTML) { openPanel(pn); return; }
   if (isOpen() || screen.innerHTML) return; keys.add(e.code); const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0) cast(n); if (e.code === 'Space') { e.preventDefault(); dash(); } if (e.code === 'KeyQ') potion(); if (e.code === 'KeyE') manaPotion();
 });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); mouse.down = false; });
@@ -119,7 +119,7 @@ const lift = (e) => { mouse.down = e.pointerType === 'mouse' && e.type === 'poin
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => { if (t === 'gesturestart' || e.target === cv) e.preventDefault(); });
 document.addEventListener('touchmove', (e) => { if (playing && !e.target.closest('#panel,#screen')) e.preventDefault(); }, { passive: false });
 initTap();
-$('#bHero').onclick = () => openPanel('hero'); $('#bTree').onclick = () => openPanel('tree'); $('#bSkills').onclick = () => openPanel('skills'); $('#bMenu').onclick = () => pauseMenu();
+$('#bItems').onclick = () => openPanel('items'); $('#bHero').onclick = () => openPanel('hero'); $('#bTree').onclick = () => openPanel('tree'); $('#bSkills').onclick = () => openPanel('skills'); $('#bMenu').onclick = () => pauseMenu();
 const placeStick = () => { $('#stick').style.left = '95px'; $('#stick').style.top = innerHeight - 115 + 'px'; }; placeStick(); addEventListener('resize', placeStick);
 
 const downed = () => view.players.get(myId)?.f & 1;
@@ -137,6 +137,8 @@ function aim(skill) { if (mouse.used && (skill || mouse.down)) return cursor(); 
 function findFoe() { foe = null; const c = CLASSES[hero.cls]; let b = c.aim || c.basic.range + 60; for (const e of view.enemies.values()) { const d = Math.hypot(e.x - me.x, e.y - me.y) - 14 * e.size; if (d < b && sees(R.map, me.x, me.y, e.x, e.y)) { foeD = b = d; foe = e; } } }
 // Торговля доступна в лагере и в начальной комнате глубины
 const atShop = () => { if (!playing) return true; const o = R.map.rooms[0], x = me.x / 48, y = me.y / 48; return x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h; };
+// Кузнец стоит рядом с торговцем, но только на каждой пятой глубине
+const atSmith = () => playing && hasSmith(R.map.depth) && atShop();
 function moveMe(dt) {
   me.dashCd -= dt; me.moving = false; if (downed()) { me.dash = me.leap = null; return; }
   if (me.leap) { const l = me.leap; l.t += dt; const k = Math.min(1, l.t / l.d); me.x = l.x0 + (l.x - l.x0) * k; me.y = l.y0 + (l.y - l.y0) * k; if (k >= 1) me.leap = null; return; }
@@ -148,7 +150,7 @@ function moveMe(dt) {
 const roster = new Map(); // id → {name, cls}
 function enter(depth, seed, e, start) {
   epoch = e; for (const q of view.drops) take(q, true); const map = makeMap(seed, depth); R.setMap(map); Object.assign(view, { zones: [], teles: [], lines: [], traps: [], drops: [], fx: [], parts: [], floats: [], auras: [], props: '', portal: null, boss: null }); for (const m of [view.players, view.enemies, view.projs]) m.clear();
-  [me.x, me.y] = start || map.start; me.leap = me.dash = null; potions = manaPots = 3; charge = 0; playing = true; screen.innerHTML = ''; hud.hidden = false; $('#depth').textContent = `Глубина ${depth}`; toast(`Глубина ${depth}: ${biomeOf(depth).n}${isBossDepth(depth) ? '. Здесь ждёт владыка' : ''}`, 1); drawSkills(); badges(); save(); return map;
+  [me.x, me.y] = start || map.start; me.leap = me.dash = null; potions = manaPots = 3; charge = 0; playing = true; screen.innerHTML = ''; hud.hidden = false; $('#depth').textContent = `Глубина ${depth}`; toast(`Глубина ${depth}: ${biomeOf(depth).n}${isBossDepth(depth) ? '. Здесь ждёт владыка' : ''}`, 1); if (hasSmith(depth)) toast('Рядом с торговцем работает кузнец'); drawSkills(); badges(); save(); return map;
 }
 function hostLevel(depth) {
   const seed = Math.floor(Math.random() * 2 ** 31), map = enter(depth, seed, epoch + 1); sim = new Sim(map); roster.set(myId, { name: hero.name, cls: hero.cls }); const p = sim.addPlayer(myId, info()); me.x = p.x; me.y = p.y;
@@ -231,10 +233,10 @@ function importHero() { show(`<h2>Перенести героя</h2><p>На др
   on('#ok', () => { let h = null; try { h = validHero(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob($('#tx').value.trim()), (c) => c.charCodeAt(0))))); } catch { /* ниже скажем об ошибке */ } if (!h) { screen.querySelector('.err').textContent = 'Текст не подходит. Скопируйте его целиком'; return; } const i = heroes.findIndex((x) => x.id === h.id); if (i >= 0) { if (h.level < heroes[i].level) { screen.querySelector('.err').textContent = 'Здесь этот герой уже более высокого уровня'; return; } heroes[i] = h; } else heroes.push(h); save(); title(); }); }
 
 function camp(msg) {
-  depth = hero.depth; const p = points(hero); show(`<h2>${esc(hero.name)}, ${CLASSES[hero.cls].n.toLowerCase()} ${hero.level} уровня</h2>${msg ? `<p class="err">${esc(msg)}</p>` : ''}<div class="row"><button id="h">Герой${attrPoints(hero) > 0 ? ` (${attrPoints(hero)})` : ''}</button><button id="t">Таланты${p > 0 ? ` (${p})` : ''}</button><button id="s">Умения</button></div>
+  depth = hero.depth; const p = points(hero); show(`<h2>${esc(hero.name)}, ${CLASSES[hero.cls].n.toLowerCase()} ${hero.level} уровня</h2>${msg ? `<p class="err">${esc(msg)}</p>` : ''}<div class="row"><button id="i">Вещи</button><button id="h">Герой${attrPoints(hero) > 0 ? ` (${attrPoints(hero)})` : ''}</button><button id="t">Таланты${p > 0 ? ` (${p})` : ''}</button><button id="s">Умения</button></div>
   <div class="row"><button id="dm" aria-label="Глубина меньше">−</button><b style="text-align:center" id="dn"></b><button id="dp" aria-label="Глубина больше">+</button></div><button id="solo" class="main">Играть одному</button><button id="host">Создать комнату для друзей</button><div class="row" style="flex-wrap:nowrap"><input id="code" maxlength="5" placeholder="Код комнаты" autocapitalize="characters" autocomplete="off" aria-label="Код комнаты"><button id="join" style="flex:0 0 auto">Войти</button></div><p class="err" id="err"></p>
   <div class="row"><button id="back">К героям</button><button id="exp">Скопировать героя</button><button id="del">Удалить</button></div>`);
-  const dn = () => { $('#dn').textContent = `Глубина ${depth}: ${biomeOf(depth).n}`; $('#dm').disabled = depth <= 1; $('#dp').disabled = depth >= hero.depth; }; dn(); on('#dm', () => { depth--; dn(); }); on('#dp', () => { depth++; dn(); }); on('#h', () => openPanel('hero')); on('#t', () => openPanel('tree')); on('#s', () => openPanel('skills'));
+  const dn = () => { $('#dn').textContent = `Глубина ${depth}: ${biomeOf(depth).n}`; $('#dm').disabled = depth <= 1; $('#dp').disabled = depth >= hero.depth; }; dn(); on('#dm', () => { depth--; dn(); }); on('#dp', () => { depth++; dn(); }); on('#i', () => openPanel('items')); on('#h', () => openPanel('hero')); on('#t', () => openPanel('tree')); on('#s', () => openPanel('skills'));
   on('#solo', () => hostLevel(depth)); on('#back', title); const err = (t) => { const e = $('#err'); if (e) e.textContent = t; }, busy = (b, t) => { screen.querySelectorAll('button').forEach((x) => x.disabled = b); err(t); if (!b) dn(); };
   on('#host', async () => { busy(true, 'Создаю комнату…'); try { await openRoom(); lobby(true); } catch (e) { busy(false, e.message); } });
   on('#join', async () => { busy(true, 'Соединяюсь, это до 20 секунд…'); try { await joinRoom($('#code').value); } catch (e) { busy(false, e.message); } }); if (invite) { $('#code').value = invite; invite = ''; }
@@ -249,7 +251,7 @@ function lobby(first) {
 function waiting() { if (playing) return; show(`<h2>Вы в комнате</h2>${people()}<p>Ждём, пока ведущий начнёт.</p><button id="no">Выйти</button>`); drawPics(); on('#no', () => leave()); }
 function pauseMenu() {
   if (screen.innerHTML && playing) { screen.innerHTML = ''; return; } if (!playing) return; keys.clear();
-  show(`<h2>${host || guest ? 'Меню (игра не останавливается)' : 'Пауза'}</h2>${host ? `<p>Код комнаты</p><div class="code">${host.code}</div>` : ''}<button id="go" class="main">Продолжить</button><button id="au">Обычная атака сама: ${opts.auto ? 'да' : 'нет'}</button><button id="mu">Звук: ${opts.mute ? 'выключен' : 'включён'}</button>${!host && !guest ? '<button id="ro">Открыть комнату для друзей</button>' : ''}<button id="ex">Выйти в лагерь</button><p class="err"></p><p>${isTouch ? 'Левая часть экрана — бег, кнопки справа — умения, рывок и зелья: красное лечит, синее даёт ману.' : 'WASD — бег, мышь — прицел, левая кнопка — атака, 1–4 — умения, правая кнопка — первое умение, пробел — рывок, Q — зелье здоровья, E — зелье маны, I — герой, T — таланты, K — умения.'}</p>`);
+  show(`<h2>${host || guest ? 'Меню (игра не останавливается)' : 'Пауза'}</h2>${host ? `<p>Код комнаты</p><div class="code">${host.code}</div>` : ''}<button id="go" class="main">Продолжить</button><button id="au">Обычная атака сама: ${opts.auto ? 'да' : 'нет'}</button><button id="mu">Звук: ${opts.mute ? 'выключен' : 'включён'}</button>${!host && !guest ? '<button id="ro">Открыть комнату для друзей</button>' : ''}<button id="ex">Выйти в лагерь</button><p class="err"></p><p>${isTouch ? 'Левая часть экрана — бег, кнопки справа — умения, рывок и зелья: красное лечит, синее даёт ману.' : 'WASD — бег, мышь — прицел, левая кнопка — атака, 1–4 — умения, правая кнопка — первое умение, пробел — рывок, Q — зелье здоровья, E — зелье маны, I — вещи, C — герой, T — таланты, K — умения.'}</p>`);
   on('#go', () => { screen.innerHTML = ''; }); on('#au', () => { opts.auto = !opts.auto; saveOpts(); screen.innerHTML = ''; pauseMenu(); }); on('#mu', () => { opts.mute = !opts.mute; saveOpts(); screen.innerHTML = ''; pauseMenu(); }); on('#ex', () => leave());
   on('#ro', async (e) => { e.target.disabled = true; try { await openRoom(); screen.innerHTML = ''; pauseMenu(); } catch (x) { e.target.disabled = false; screen.querySelector('.err').textContent = x.message; } });
 }

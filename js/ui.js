@@ -1,7 +1,7 @@
 // Окна: снаряжение, таланты, умения. Меняют героя и зовут app.changed().
-import { CLASSES, SKILLS, POWERS, xpNeed, MAX_LEVEL, ATTR, MAIN_DMG } from './data.js';
+import { CLASSES, SKILLS, POWERS, xpNeed, MAX_LEVEL, ATTR, MAIN_DMG, SMITH_EVERY } from './data.js';
 import { NODES, START, nodeText, pathTo, canRefund } from './tree.js';
-import { SLOTS, SLOT_ICON, RARITY, BAG, itemLines, itemScore, sellPrice, upPrice, gamblePrice, rollItem, rollRarity, derive, sheetAttack, points, attrPoints, autoAttr, skillCost, skillOpen, runeOpen, MAX_UP } from './hero.js';
+import { SLOTS, SLOT_ICON, RARITY, BAG, itemLines, itemScore, sellPrice, upPrice, derive, sheetAttack, points, attrPoints, autoAttr, skillCost, skillOpen, runeOpen, MAX_UP } from './hero.js';
 import { RUNE_LEVELS } from './data.js';
 import { icon } from './sprites.js';
 import { whenFree } from './tap.js';
@@ -10,12 +10,12 @@ const $ = (q, r = document) => r.querySelector(q), num = (v) => Math.round(v).to
 let app, tab = null, sel = null;
 export const isOpen = () => tab !== null;
 export function initUI(a) { app = a; }
-export function openPanel(t) { tab = tab === t ? null : t; sel = null; const p = $('#panel'); p.hidden = !tab; if (!tab) { p.innerHTML = ''; app.closed(); return; }
-  p.innerHTML = `<nav id="tabs">${[['hero', 'Герой'], ['tree', 'Таланты'], ['skills', 'Умения']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}<button class="x" aria-label="Закрыть">✕</button></nav><div id="body" class="${tab === 'tree' ? 'tree' : ''}"></div>`;
+export function openPanel(t) { tab = tab === t ? null : t; sel = null; const p = $('#panel'); if (p.hidden) prev = null; p.hidden = !tab; if (!tab) { p.innerHTML = ''; app.closed(); return; }
+  p.innerHTML = `<nav id="tabs">${[['items', 'Вещи'], ['hero', 'Герой'], ['tree', 'Таланты'], ['skills', 'Умения']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}<button class="x" aria-label="Закрыть">✕</button></nav><div id="sum" hidden></div><div id="body" class="${tab === 'tree' ? 'tree' : ''}"></div>`;
   p.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { if (b.dataset.t !== tab) openPanel(b.dataset.t); }); $('.x', p).onclick = closePanel; refresh(); }
 export function closePanel() { if (tab) openPanel(tab); }
 export const refresh = () => whenFree(draw);
-function draw() { if (tab === 'hero') heroTab(); if (tab === 'tree') treeTab(); if (tab === 'skills') skillsTab(); }
+function draw() { if (tab === 'items') itemsTab(); if (tab === 'hero') heroTab(); if (tab === 'tree') treeTab(); if (tab === 'skills') skillsTab(); }
 
 // ───── снаряжение
 const fine = (v) => `${+(v * 100).toFixed(2)}%`.replace('.', ',');
@@ -27,21 +27,51 @@ function attrBlock(h, s) {
 const slotIcon = (k) => icon(k === 'weapon' ? { warrior: '🗡️', mage: '🪄', ranger: '🏹' }[app.hero.cls] : SLOT_ICON[k]);
 const cell = (it, extra = '') => it ? `<button class="it ${sel === it.id ? 'sel' : ''}" data-i="${esc(it.id)}" style="--c:${RARITY[it.rar].c}" aria-label="${esc(it.n)}"><img src="${slotIcon(it.slot)}" alt="">${extra}${it.up ? `<s>+${it.up}</s>` : ''}</button>` : '';
 const card = (it, head) => `<div style="--c:${RARITY[it.rar].c}"><small>${head}</small><br><b>${esc(it.n)}${it.up ? ` +${it.up}` : ''}</b><br><small>${RARITY[it.rar].n}, ${SLOTS[it.slot].toLowerCase()}, уровень ${it.il}</small><ul>${itemLines(it).map((l) => `<li>${l}</li>`).join('')}${it.pw ? `<li class="pw">${POWERS[it.pw]}</li>` : ''}</ul></div>`;
+// ───── итоги героя: полоска вверху «Вещей» и «Героя», остальное списком на «Герое»
+const bonus = (v) => `${v < 0 ? '−' : '+'}${pct(Math.abs(v))}`, tenth = (v) => dec(v.toFixed(1)), hund = (v) => dec(v.toFixed(2));
+function totals(h) {
+  const s = derive(h), t = s.t, { hit, rate } = sheetAttack(h);
+  return {
+    main: [['hit', 'Урон удара', hit, num], ['rate', 'Атак в сек.', rate, hund], ['crit', 'Шанс крита', Math.min(1, s.crit), pct], ['critm', 'Урон крита', s.critm, pct], ['hp', 'Здоровье', s.maxHp, num], ['armor', 'Броня', s.armor, num], ['mana', 'Мана', s.resMax, num], ['dodge', 'Уклонение', s.dodge, pct]],
+    dmg: [['dmg', 'Весь урон'], ['phys', 'Физический'], ['fire', 'Огонь'], ['cold', 'Холод'], ['light', 'Молния'], ['proj', 'Снаряды'], ['melee', 'Ближний бой'], ['area', 'По области']].map(([k, n]) => ['d_' + k, n, t[k], bonus]),
+    rest: [['regen', 'Здоровья в секунду', s.regen, tenth], ['manaR', 'Маны в секунду', s.resRegen, tenth], ['res', 'Защита от стихий', s.res, pct], ['dot', 'Урон горения и кровотечения', t.dot, bonus], ['aoe', 'Радиус умений', t.aoe, bonus], ['cdr', 'Восстановление умений', s.cdr, pct], ['ms', 'Скорость бега', s.speed / 185, pct], ['leech', 'Кража здоровья', t.leech, pct], ['mf', 'Поиск редкого', t.mf, bonus]],
+  };
+}
+// Что изменилось с прошлого раза: прибавка рядом с числом, гаснет через 3 секунды
+const FLASH = 3000; let prev = null, flash = {};
+const diff = (f, v, from) => { const d = v - from; return `${d < 0 ? '−' : '+'}${f(Math.abs(d)).replace(/^[+−]/, '')}`; };
+function track(h, all) {
+  const now = performance.now(), v = Object.fromEntries(all.map(([k, , x]) => [k, x])); if (prev?.id !== h.id) { prev = { id: h.id, v }; flash = {}; return; }
+  for (const [k, , x, f] of all) if (f(x) !== f(prev.v[k])) flash[k] = { from: flash[k] && now - flash[k].t < FLASH ? flash[k].from : prev.v[k], t: now };
+  prev.v = v;
+}
+const mark = ([k, , v, f]) => { const q = flash[k], age = q && performance.now() - q.t; return q && age < FLASH && f(v) !== f(q.from) ? `<i class="fl ${v < q.from ? 'dn' : 'up'}" style="animation-delay:-${Math.round(age)}ms">${diff(f, v, q.from)}</i>` : ''; };
+// next — тот же герой в выбранной вещи: показываем «было → станет»
+function sumBar(h, next) {
+  const a = totals(h), b = next && totals(next); track(h, [...a.main, ...a.dmg, ...a.rest]);
+  const cell = (r, n) => `<div class="${r[2] || n?.[2] ? '' : 'zero'}"><small>${r[1]}</small><b>${r[3](r[2])}${n && n[3](n[2]) !== r[3](r[2]) ? `<i class="${n[2] < r[2] ? 'dn' : 'up'}">→${n[3](n[2])}</i>` : n ? '' : mark(r)}</b></div>`;
+  const e = $('#sum'); e.hidden = false; e.innerHTML = ['main', 'dmg'].map((k) => `${k === 'dmg' ? '<h4>Прибавки к урону</h4>' : ''}<div class="${k}">${a[k].map((r, i) => cell(r, b?.[k][i])).join('')}</div>`).join('');
+  return { a, b };
+}
 function heroTab() {
-  const h = app.hero, b = $('#body'), s = derive(h), shop = app.shop, top = b.scrollTop, worn = Object.values(h.eq).find((i) => i?.id === sel), it = worn || h.bag.find((i) => i.id === sel), cur = it && h.eq[it.slot], junk = h.bag.filter((i) => i.rar < 2 && !(itemScore(i, h.cls) > itemScore(h.eq[i.slot], h.cls)));
-  const { hit, rate } = sheetAttack(h), st = [['Урон обычной атаки', num(hit)], ['Атак в секунду', dec(rate.toFixed(2))], ['Здоровье', num(s.maxHp)], ['Здоровья в секунду', s.regen.toFixed(1)], ['Мана', num(s.resMax)], ['Маны в секунду', s.resRegen.toFixed(1)], ['Броня', num(s.armor)], ['Защита от стихий', pct(s.res)], ['Уклонение', pct(s.dodge)], ['Шанс крита', pct(Math.min(1, s.crit))], ['Сила крита', `×${s.critm.toFixed(2)}`], ['Скорость бега', pct(s.speed / 185)], ['Восстановление умений', pct(s.cdr)], ['Кража здоровья', pct(s.t.leech)], ['Поиск редкого', `+${pct(s.t.mf)}`]];
-  b.innerHTML = `<div class="inv"><section><h3>${esc(h.name)}, ${CLASSES[h.cls].n.toLowerCase()} ${h.level} уровня</h3><div class="eq">${Object.keys(SLOTS).map((k) => { const i = h.eq[k]; return `${i ? cell(i) : `<button class="it" disabled aria-label="${SLOTS[k]}: пусто"><img src="${slotIcon(k)}" alt="" style="opacity:.25"></button>`}<span style="${i ? `--c:${RARITY[i.rar].c}` : ''}">${i ? esc(i.n) : `${SLOTS[k]}: пусто`}</span>`; }).join('')}</div></section>
-  <section><h3>Сумка ${h.bag.length} из ${BAG}, золото ${num(h.gold)}</h3><div class="cells">${h.bag.map((i) => cell(i, itemScore(i, h.cls) > itemScore(h.eq[i.slot], h.cls) * 1.02 ? '<u>▲</u>' : '')).join('') || '<p style="grid-column:1/-1;margin:0;color:var(--mut)">Пусто. Вещи падают с врагов и лежат в сундуках.</p>'}</div>
-  ${it ? `<div class="det" style="--c:${RARITY[it.rar].c}"><div class="two">${card(it, worn ? 'Надето' : 'В сумке')}${!worn && cur ? card(cur, 'Сейчас надето') : ''}</div><div class="row">${worn ? '' : '<button class="main" data-a="wear">Надеть</button>'}<button data-a="up" ${!shop || it.up >= MAX_UP || h.gold < upPrice(it) ? 'disabled' : ''}>${it.up >= MAX_UP ? 'Улучшено до предела' : `Улучшить за ${num(upPrice(it))}`}</button>${worn ? '' : `<button data-a="sell" ${shop ? '' : 'disabled'}>Продать за ${num(sellPrice(it))}</button>`}</div></div>` : ''}
-  ${shop ? '' : '<p style="margin:12px 0 0;color:var(--gold)">Торговец стоит в начальной комнате глубины: у него можно продать, улучшить и купить вещи.</p>'}<div class="row" style="margin-top:12px"><button data-a="junk" ${shop && junk.length ? '' : 'disabled'}>Продать хлам${junk.length ? ` (${junk.length}) за ${num(junk.reduce((a, i) => a + sellPrice(i), 0))}` : ''}</button><button data-a="gamble" ${!shop || h.gold < gamblePrice(h) || h.bag.length >= BAG ? 'disabled' : ''}>Купить случайную вещь за ${num(gamblePrice(h))}</button><button data-a="auto">Не подбирать: ${['беру всё', 'обычные', 'обычные и магические'][app.opts.junk]}</button></div></section>
-  <section>${attrBlock(h, s)}<h3>Показатели</h3><dl class="stats">${st.map(([a, c]) => `<dt>${a}</dt><dd>${c}</dd>`).join('')}<dt>Опыт</dt><dd>${h.level >= MAX_LEVEL ? 'предел' : `${num(h.xp)} / ${num(xpNeed(h.level))}`}</dd><dt>Убито врагов</dt><dd>${num(h.kills)}</dd></dl></section></div>`;
-  b.scrollTop = top; const wear = (i) => { h.bag = h.bag.filter((x) => x !== i); if (h.eq[i.slot]) h.bag.push(h.eq[i.slot]); h.eq[i.slot] = i; app.sound('wear'); };
-  b.querySelectorAll('[data-i]').forEach((e) => { e.onclick = () => { sel = e.dataset.i; heroTab(); }; e.ondblclick = () => { const i = h.bag.find((x) => x.id === e.dataset.i); if (i) { wear(i); app.changed(); } }; });
+  const h = app.hero, b = $('#body'), top = b.scrollTop, { a } = sumBar(h);
+  b.innerHTML = `<div class="two-col"><section><h3>${esc(h.name)}, ${CLASSES[h.cls].n.toLowerCase()} ${h.level} уровня</h3>${attrBlock(h, derive(h))}</section><section><h3>Остальные показатели</h3><dl class="stats">${a.rest.map((r) => `<dt>${r[1]}</dt><dd>${mark(r)} ${r[3](r[2])}</dd>`).join('')}<dt>Опыт</dt><dd>${h.level >= MAX_LEVEL ? 'предел' : `${num(h.xp)} / ${num(xpNeed(h.level))}`}</dd><dt>Убито врагов</dt><dd>${num(h.kills)}</dd></dl></section></div>`; b.scrollTop = top;
   b.querySelectorAll('[data-p]').forEach((e) => e.onclick = () => { const k = e.dataset.p; if (k === 'auto') autoAttr(h); else if (k === 'reset') for (const x in h.attr) h.attr[x] = 0; else if (attrPoints(h) > 0) h.attr[k]++; app.sound('up'); app.changed(); });
+}
+function itemsTab() {
+  const h = app.hero, b = $('#body'), shop = app.shop, smith = app.smith, top = b.scrollTop, worn = Object.values(h.eq).find((i) => i?.id === sel), it = worn || h.bag.find((i) => i.id === sel), cur = it && h.eq[it.slot], junk = h.bag.filter((i) => i.rar < 2 && !(itemScore(i, h.cls) > itemScore(h.eq[i.slot], h.cls)));
+  const { a, b: nx } = sumBar(h, it && !worn ? { ...h, eq: { ...h.eq, [it.slot]: it } } : null), more = nx ? a.rest.map((r, i) => [r, nx.rest[i]]).filter(([r, n]) => r[3](r[2]) !== n[3](n[2])) : [];
+  b.innerHTML = `<div class="two-col"><section><h3>Надето</h3><div class="eq">${Object.keys(SLOTS).map((k) => { const i = h.eq[k]; return `${i ? cell(i) : `<button class="it" disabled aria-label="${SLOTS[k]}: пусто"><img src="${slotIcon(k)}" alt="" style="opacity:.25"></button>`}<span style="${i ? `--c:${RARITY[i.rar].c}` : ''}">${i ? esc(i.n) : `${SLOTS[k]}: пусто`}</span>`; }).join('')}</div></section>
+  <section><h3>Сумка ${h.bag.length} из ${BAG}, золото ${num(h.gold)}</h3><div class="cells">${h.bag.map((i) => cell(i, itemScore(i, h.cls) > itemScore(h.eq[i.slot], h.cls) * 1.02 ? '<u>▲</u>' : '')).join('') || '<p style="grid-column:1/-1;margin:0;color:var(--mut)">Пусто. Вещи падают с врагов и лежат в сундуках.</p>'}</div>
+  ${it ? `<div class="det" style="--c:${RARITY[it.rar].c}"><div class="two">${card(it, worn ? 'Надето' : 'В сумке')}${!worn && cur ? card(cur, 'Сейчас надето') : ''}</div>${more.length ? `<ul class="more">${more.map(([r, n]) => `<li>${r[1]}: ${r[3](r[2])} <i class="${n[2] < r[2] ? 'dn' : 'up'}">→ ${n[3](n[2])}</i></li>`).join('')}</ul>` : ''}<div class="row">${worn ? '' : '<button class="main" data-a="wear">Надеть</button>'}${smith ? `<button data-a="up" ${it.up >= MAX_UP || h.gold < upPrice(it) ? 'disabled' : ''}>${it.up >= MAX_UP ? 'Улучшено до предела' : `Улучшить за ${num(upPrice(it))}`}</button>` : ''}${worn || !shop ? '' : `<button data-a="sell">Продать за ${num(sellPrice(it))}</button>`}</div></div>` : ''}
+  <div class="row" style="margin-top:12px">${shop ? `<button data-a="junk" ${junk.length ? '' : 'disabled'}>Продать хлам${junk.length ? ` (${junk.length}) за ${num(junk.reduce((x, i) => x + sellPrice(i), 0))}` : ''}</button>` : ''}<button data-a="auto">Не подбирать: ${['беру всё', 'обычные', 'обычные и магические'][app.opts.junk]}</button></div>
+  <p class="note">${shop ? '' : 'Продать вещи можно торговцу в начальной комнате глубины. '}${smith ? 'Кузнец рядом: выберите вещь, чтобы улучшить.' : `Улучшает вещи кузнец. Он стоит рядом с торговцем на каждой ${SMITH_EVERY}-й глубине: ${[1, 2, 3].map((i) => i * SMITH_EVERY).join(', ')} и дальше.`}</p></section></div>`;
+  b.scrollTop = top; const wear = (i) => { h.bag = h.bag.filter((x) => x !== i); if (h.eq[i.slot]) h.bag.push(h.eq[i.slot]); h.eq[i.slot] = i; app.sound('wear'); };
+  b.querySelectorAll('[data-i]').forEach((e) => { e.onclick = () => { sel = e.dataset.i; itemsTab(); }; e.ondblclick = () => { const i = h.bag.find((x) => x.id === e.dataset.i); if (i) { wear(i); app.changed(); } }; });
   b.querySelectorAll('[data-a]').forEach((e) => e.onclick = () => {
-    const a = e.dataset.a; if (['up', 'sell', 'junk', 'gamble'].includes(a) && !app.shop) { heroTab(); return; }
+    const a = e.dataset.a; if (['sell', 'junk'].includes(a) && !app.shop || a === 'up' && !app.smith) { itemsTab(); return; }
     if (a === 'wear') wear(it); if (a === 'up') { h.gold -= upPrice(it); it.up++; app.sound('up'); } if (a === 'sell') { h.gold += sellPrice(it); h.bag = h.bag.filter((x) => x !== it); sel = null; } if (a === 'junk') { h.gold += junk.reduce((x, i) => x + sellPrice(i), 0); h.bag = h.bag.filter((i) => !junk.includes(i)); sel = null; }
-    if (a === 'gamble') { h.gold -= gamblePrice(h); const i = rollItem(Math.max(1, h.depth), rollRarity(), h.cls); h.bag.push(i); sel = i.id; app.sound(i.rar > 1 ? 'rare' : 'wear'); } if (a === 'auto') { app.opts.junk = (app.opts.junk + 1) % 3; app.saveOpts(); }
+    if (a === 'auto') { app.opts.junk = (app.opts.junk + 1) % 3; app.saveOpts(); }
     app.changed();
   });
 }

@@ -56,7 +56,6 @@ export const upMul = (it) => 1 + it.up * .06;
 export const MAX_UP = 10;
 export const sellPrice = (it) => Math.round(6 * (1 + it.rar * 1.8) * 1.07 ** it.il * (1 + it.up * .5));
 export const upPrice = (it) => Math.round(30 * (1 + it.rar) * 1.07 ** it.il * (1 + it.up) ** 1.3);
-export const gamblePrice = (h) => Math.round(300 * 1.07 ** h.level);
 export function itemLines(it) {
   const u = upMul(it), out = [];
   if (it.w) out.push(`Урон ${Math.round(it.w * u)}`); if (it.a) out.push(`Броня ${Math.round(it.a * u)}`);
@@ -120,18 +119,18 @@ export function derive(h) {
   add(NODES[START[h.cls]].m);
   for (const id of h.talents) { add(NODES[id].m); if (NODES[id].pw) pw[NODES[id].pw] = 1; }
   for (const it of Object.values(h.eq)) if (it) { const u = upMul(it); add(it.m, u); if (it.w) w = it.w * u; if (it.a) a += it.a * u; if (it.pw) pw[it.pw] = 1; }
-  if (pw.barrage) t.projN += 2; if (pw.overload) t.critm -= .5;
+  if (pw.barrage) t.projN += 2; if (pw.overload) t.critm -= .25;
   const at = Object.fromEntries(Object.keys(ATTR).map((k) => [k, Math.round(c.attr[k] + h.attr[k] + t[k])])); a += at.dex * ATTR.dex.armor;
   const armor = (a + t.armorF) * (1 + t.armor) * (pw.juggernaut ? 2 : 1);
   return { t, pw, at, w: w * (1 + (h.level - 1) * LEVEL_DMG), atk: 1 + at[c.main] * MAIN_DMG, aspd: at.dex * ATTR.dex.aspd, armor, maxHp: Math.round((56 + h.level * 7 + at.str * ATTR.str.hp + t.hpF) * (1 + t.hp) * (pw.glass ? .6 : 1)), regen: .5 + h.level * .06 + at.str * ATTR.str.regen + t.regen,
     resMax: Math.round((MANA.base + h.level * MANA.level + at.int * ATTR.int.mana) * (1 + t.mana)), resRegen: (MANA.regen + at.int * ATTR.int.regen) * (1 + t.manaR), dodge: pw.juggernaut ? 0 : Math.min(.6, .03 + t.dodge), res: Math.min(.75, t.res),
-    crit: t.crit, critm: 1.6 + t.critm, speed: 185 * (1 + Math.min(.6, t.ms)), cdr: 1 + t.cdr };
+    crit: t.crit, critm: 1.5 + t.critm, speed: 185 * (1 + Math.min(.6, t.ms)), cdr: 1 + t.cdr };
 }
 // Умения дорожают на 2% за уровень: без интеллекта маны не хватит
 export const skillCost = (cost, level) => Math.round(cost * (1 + (level - 1) * .02));
 export const skillParams = (id, rune) => ({ ...SKILLS[id], ...(rune != null ? SKILLS[id].runes[rune]?.p : null) });
-// Обычная атака для листа персонажа: урон одного удара (с учётом среднего крита) и ударов в секунду.
+// Обычная атака для листа персонажа: урон одного удара без крита и ударов в секунду.
 export function sheetAttack(h) {
   const s = derive(h), b = CLASSES[h.cls].basic;
-  return { hit: s.w * s.atk * b.mul * (1 + s.t.dmg + s.t[b.dt] + b.tags.reduce((x, k) => x + s.t[k], 0)) * (1 + Math.min(1, s.crit) * (s.critm - 1)) * (s.pw.glass ? 1.5 : 1), rate: b.rate * (1 + s.aspd + s.t.aspd) };
+  return { hit: s.w * s.atk * b.mul * (1 + s.t.dmg + s.t[b.dt] + b.tags.reduce((x, k) => x + s.t[k], 0)) * (s.pw.glass ? 1.5 : 1), rate: b.rate * (1 + s.aspd + s.t.aspd) };
 }
