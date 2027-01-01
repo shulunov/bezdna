@@ -1,7 +1,7 @@
 // При каждой публикации увеличивать VERSION, иначе телефоны останутся на старой версии.
-const VERSION = 'bezdna-3';
+const VERSION = 'bezdna-4';
 const FILES = ['./', 'style.css', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png', 'icons/512.png',
-  ...['main', 'config', 'data', 'hero', 'map', 'net', 'render', 'sim', 'sprites', 'tree', 'ui'].map((f) => `js/${f}.js`)];
+  ...['main', 'config', 'data', 'hero', 'map', 'net', 'render', 'sim', 'sprites', 'tap', 'tree', 'ui'].map((f) => `js/${f}.js`)];
 // Соединение с GitHub в некоторых сетях часто обрывается, поэтому каждый файл пробуем несколько раз.
 async function save(cache, file, tries = 6) {
   try {

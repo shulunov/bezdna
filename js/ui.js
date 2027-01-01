@@ -4,6 +4,7 @@ import { NODES, START, nodeText, pathTo, canRefund } from './tree.js';
 import { SLOTS, SLOT_ICON, RARITY, BAG, itemLines, itemScore, sellPrice, upPrice, gamblePrice, rollItem, rollRarity, derive, sheetAttack, points, attrPoints, autoAttr, skillCost, skillOpen, runeOpen, MAX_UP } from './hero.js';
 import { RUNE_LEVELS } from './data.js';
 import { icon } from './sprites.js';
+import { whenFree } from './tap.js';
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const $ = (q, r = document) => r.querySelector(q), num = (v) => Math.round(v).toLocaleString('ru-RU'), pct = (v) => `${+(v * 100).toFixed(1)}%`;
 let app, tab = null, sel = null;
@@ -13,7 +14,8 @@ export function openPanel(t) { tab = tab === t ? null : t; sel = null; const p =
   p.innerHTML = `<nav id="tabs">${[['hero', 'Герой'], ['tree', 'Таланты'], ['skills', 'Умения']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}<button class="x" aria-label="Закрыть">✕</button></nav><div id="body" class="${tab === 'tree' ? 'tree' : ''}"></div>`;
   p.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { if (b.dataset.t !== tab) openPanel(b.dataset.t); }); $('.x', p).onclick = closePanel; refresh(); }
 export function closePanel() { if (tab) openPanel(tab); }
-export function refresh() { if (tab === 'hero') heroTab(); if (tab === 'tree') treeTab(); if (tab === 'skills') skillsTab(); }
+export const refresh = () => whenFree(draw);
+function draw() { if (tab === 'hero') heroTab(); if (tab === 'tree') treeTab(); if (tab === 'skills') skillsTab(); }
 
 // ───── снаряжение
 const fine = (v) => `${+(v * 100).toFixed(2)}%`.replace('.', ',');

@@ -1,5 +1,6 @@
 // Связывает всё: экраны, управление, игровой цикл, кооператив.
 import { CLASSES, SKILLS, ENEMIES, mobXp, xpNeed, MAX_LEVEL, isBossDepth, biomeOf, VERSION } from './data.js';
+import { initTap } from './tap.js';
 import { newHero, validHero, derive, addXp, points, attrPoints, skillCost, rollDrops, KILLS_PER_POTION, BAG, RARITY, skillOpen } from './hero.js';
 import { makeMap, move, sees } from './map.js';
 import { Sim } from './sim.js';
@@ -117,6 +118,7 @@ addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') { mouse.
 const lift = (e) => { mouse.down = e.pointerType === 'mouse' && e.type === 'pointerup' && e.button === 0 ? false : mouse.down; if (e.pointerId === stick.id) { stick.id = null; stick.x = stick.y = 0; $('#stick i').style.transform = ''; } }; addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
 for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) => { if (t === 'gesturestart' || e.target === cv) e.preventDefault(); });
 document.addEventListener('touchmove', (e) => { if (playing && !e.target.closest('#panel,#screen')) e.preventDefault(); }, { passive: false });
+initTap();
 $('#bHero').onclick = () => openPanel('hero'); $('#bTree').onclick = () => openPanel('tree'); $('#bSkills').onclick = () => openPanel('skills'); $('#bMenu').onclick = () => pauseMenu();
 const placeStick = () => { $('#stick').style.left = '95px'; $('#stick').style.top = innerHeight - 115 + 'px'; }; placeStick(); addEventListener('resize', placeStick);
 
