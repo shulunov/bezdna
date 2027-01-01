@@ -72,7 +72,7 @@ function bindTree() {
 function toggle(id) { const h = app.hero; if (h.talents.includes(id)) { if (!canRefund(h.cls, h.talents, id)) return; h.talents = h.talents.filter((x) => x !== id); } else { const p = pathTo(h.cls, h.talents, id); if (!p || !p.length || p.length > points(h)) return; h.talents.push(...p); app.sound('up'); } app.changed(); }
 function info() {
   const id = picked || hover, el = $('#tinfo'); if (!el) return; el.hidden = !id; if (!id) return; const h = app.hero, n = NODES[id], has = h.talents.includes(id), p = has || n.t === 'start' ? [] : pathTo(h.cls, h.talents, id), can = p && p.length <= points(h);
-  const kind = { small: 'Малый талант', notable: 'Значимый талант', key: 'Краеугольный камень', start: 'Начало пути' }[n.t], ref = has && canRefund(h.cls, h.talents, id);
+  const kind = { small: 'Малый талант', notable: 'Значимый талант', passive: 'Пассивный навык', key: 'Краеугольный камень', start: 'Начало пути' }[n.t], ref = has && canRefund(h.cls, h.talents, id);
   el.innerHTML = `<div><b style="color:${n.c}">${n.n}</b><br><small style="color:var(--mut)">${kind}</small></div>${nodeText(n).map((t) => `<p>${t}</p>`).join('')}${n.t === 'start' ? '' : has ? (ref ? '' : '<p style="color:var(--mut)">Держит путь к другим талантам</p>') : !p ? '<p style="color:var(--mut)">Пути нет</p>' : `<p style="color:${can ? 'var(--gold)' : '#ff8a75'}">Нужно очков: ${p.length}</p>`}${picked && n.t !== 'start' ? `<button class="main" ${has ? (ref ? '' : 'disabled') : can ? '' : 'disabled'}>${has ? 'Вернуть очко' : p?.length > 1 ? 'Взять весь путь' : 'Взять'}</button>` : ''}`;
   const b = $('button', el); if (b) b.onclick = () => toggle(id);
 }
@@ -84,8 +84,9 @@ export function drawTree() {
   for (const n of Object.values(NODES)) for (const m of n.adj) if (n.id < m) { const q = NODES[m], on = have.has(n.id) && have.has(m), pa = (path.has(n.id) || have.has(n.id)) && (path.has(m) || have.has(m)); g.strokeStyle = on ? '#e2b34a' : pa ? '#fff3cf' : '#3a3042'; g.lineWidth = on || pa ? 5 : 3; g.beginPath(); g.moveTo(n.x, n.y); g.lineTo(q.x, q.y); g.stroke(); }
   g.textAlign = 'center';
   for (const n of Object.values(NODES)) {
-    const on = have.has(n.id), r = { small: 10, notable: 17, key: 23, start: 27 }[n.t], next = free && !on && n.t !== 'start' && n.adj.some((a) => have.has(a)), hit = query && (n.n + ' ' + nodeText(n).join(' ')).toLowerCase().includes(query);
+    const on = have.has(n.id), r = { small: 10, notable: 17, passive: 19, key: 23, start: 27 }[n.t], next = free && !on && n.t !== 'start' && n.adj.some((a) => have.has(a)), hit = query && (n.n + ' ' + nodeText(n).join(' ')).toLowerCase().includes(query);
     g.beginPath(); if (n.t === 'key') { for (let i = 0; i < 6; i++) g.lineTo(n.x + Math.cos(i * 1.047) * r, n.y + Math.sin(i * 1.047) * r); g.closePath(); } else if (n.t === 'notable') { g.moveTo(n.x, n.y - r); g.lineTo(n.x + r, n.y); g.lineTo(n.x, n.y + r); g.lineTo(n.x - r, n.y); g.closePath(); } else g.arc(n.x, n.y, r, 0, 7);
+    if (n.t === 'passive') { g.moveTo(n.x + r + 5, n.y); g.arc(n.x, n.y, r + 5, 0, 7); }
     g.fillStyle = on ? n.c : '#1c1621'; g.fill(); g.lineWidth = n.t === 'small' ? 3 : 4; g.strokeStyle = on ? '#ffe9b0' : path.has(n.id) ? '#fff3cf' : next ? '#e2b34a' : n.c + (n.t === 'small' ? '77' : 'bb'); g.stroke();
     if (hit) { g.strokeStyle = '#7be07b'; g.lineWidth = 4; g.beginPath(); g.arc(n.x, n.y, r + 9, 0, 7); g.stroke(); } if (aim === n.id) { g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(n.x, n.y, r + 6, 0, 7); g.stroke(); }
     if (n.t !== 'small' && cam.z > .55) { g.font = `600 ${n.t === 'start' ? 16 : 13}px system-ui`; g.lineWidth = 4; g.strokeStyle = '#0d0a10'; g.strokeText(n.n, n.x, n.y + r + 17); g.fillStyle = on ? '#ffe9b0' : '#c9bfce'; g.fillText(n.n, n.x, n.y + r + 17); }

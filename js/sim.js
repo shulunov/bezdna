@@ -68,7 +68,9 @@ export class Sim {
   cast(id, slot) {
     const p = this.players.get(id), sk = p && p.slots[slot]; if (!sk || p.down || p.leap > 0) return;
     const a = skillParams(sk, p.runes[sk]); if (p.cds[sk] > 0) return;
-    if (p.s.pw.bloodcast) { const c = p.s.maxHp * .04; if (p.hp <= c + 1) return; p.hp -= c; } else { const c = skillCost(a.cost, p.cls, p.level); if (p.res < c) return; p.res -= c; }
+    const gift = p.s.pw.insight && ((p.casts || 0) + 1) % 5 === 0;
+    if (gift) a.mul *= 1.5; else if (p.s.pw.bloodcast) { const c = p.s.maxHp * .04; if (p.hp <= c + 1) return; p.hp -= c; } else { const c = skillCost(a.cost, p.cls, p.level); if (p.res < c) return; p.res -= c; }
+    p.casts = (p.casts || 0) + 1; if (p.s.pw.runeblade) p.rune = 1;
     p.cds[sk] = a.cd / (p.s.cdr + (p.bt?.cdr || 0)); this.exec(p, a); if (p.s.pw.echo && Math.random() < .2) this.later(.22, () => !p.down && this.exec(p, a, true));
   }
   exec(p, a, echo) {
@@ -109,14 +111,15 @@ export class Sim {
     if (e.dead) return; const p = a.p, t = p.t, w = p.s.pw; this.wake(e);
     let v = p.s.w * a.mul * rnd(1.1, .9) * Math.max(.1, 1 + t.dmg + t[a.dt] + a.tags.reduce((s, k) => s + t[k], 0));
     if (w.glass) v *= 1.5; if (w.barrage && a.tags.includes('proj')) v *= .75; if (w.berserk) v *= 1 + .7 * (1 - p.hp / p.s.maxHp); if (w.iceheart && (e.chill > 0 || e.froz > 0)) v *= 1.4;
-    if (w.sniper) v *= .8 + .8 * Math.min(1, Math.max(0, (dist(e, p) - 110) / 330)); if (w.statue && p.still > 1) v *= 1.4; if (p.phantom > this.t) v *= 1.6; if (w.execute && e.hp < e.mh * .25) v *= 2; if (w.gianthunter && (e.boss || e.elite)) v *= 1.4; if (p.led) v *= 1.15; if (e.shock > 0) v *= 1.2;
-    const crit = Math.random() < p.s.crit + (p.bt?.crit || 0); if (crit) v *= p.s.critm; const over = crit && w.overload;
+    if (w.sniper) v *= .8 + .8 * Math.min(1, Math.max(0, (dist(e, p) - 110) / 330)); if (w.statue && p.still > 1) v *= 1.4; if (p.phantom > this.t) v *= 1.6; if (w.execute && e.hp < e.mh * .25) v *= 2; if (w.gianthunter && (e.boss || e.elite)) v *= 1.4; if (p.led) v *= 1.15; if (e.shock > 0) v *= 1.2; if (w.firststrike && e.hp >= e.mh) v *= 1.6; if (w.rupture && e.dots.some((d) => d.dt === 'phys')) v *= 1.2;
+    const crit = Math.random() < p.s.crit + (p.bt?.crit || 0); if (crit) v *= p.s.critm; const over = crit && w.overload; if (crit && w.critmana && !(p.cmT > this.t)) { p.cmT = this.t + .33; p.res = Math.min(p.s.resMax, p.res + 3); }
+    if (a.basic && w.frenzy) { p.fz = p.buffs.fraspd ? Math.min(10, p.fz + 1) : 1; this.buff(p, 'fr', 'aspd', .03 * p.fz, 3); }
     const ch = (k) => Math.random() < (a[k] || 0) + (a.soft ? 0 : t[k] || 0);
     if (a.dt === 'fire' && ch('burn') || over) this.dot(e, p, v * .3, 'fire'); if (a.dt === 'phys' && ch('bleed')) this.dot(e, p, v * .32, 'phys');
     if (ch('shock') && (a.dt === 'light' || a.shock) || over) e.shock = 3;
     if (a.dt === 'cold' || a.slow || over) { e.chill = 2; e.chp = Math.min(.75, .3 + t.chill * .4 + (a.slow || 0) * .2); }
     if (a.freeze) e.froz = Math.max(e.froz, a.freeze * (e.boss ? .15 : e.elite ? .5 : 1)); if (a.stun) this.stun(e, a.stun);
-    const lee = t.leech + (a.leech || 0); if (lee && !p.down) p.hp = Math.min(p.s.maxHp, p.hp + Math.min(v * lee, p.s.maxHp * .04));
+    const lee = t.leech + (a.leech || 0) + (w.hunger && p.hp < p.s.maxHp * .35 ? .04 : 0); if (lee && !p.down) p.hp = Math.min(p.s.maxHp, p.hp + Math.min(v * lee, p.s.maxHp * .04));
     if (a.basic && !a.gained) { a.gained = 1; p.res = Math.min(p.s.resMax, p.res + p.s.gain); }
     this.raw(e, v, p, crit);
     if (w.storm && !a.proc && Math.random() < .15) { this.fx.push(['bolt', R(e.x + rnd(30, -30)), R(e.y - 160), R(e.x), R(e.y)]); this.hit(e, { p, dt: 'light', tags: [], mul: 1.1, proc: 1, shock: .3 }); }
@@ -130,6 +133,9 @@ export class Sim {
     e.dead = 1; this.enemies.delete(e.id); this.fx.push(['die', R(e.x), R(e.y), e.size]); if (!e.minion) this.ev.push([null, { k: 'kill', t: e.k, x: R(e.x), y: R(e.y), el: e.elite ? 1 : 0, b: e.boss || 0, d: this.depth }]);
     if (p?.s && !p.down) {
       if (p.t.hpKill) p.hp = Math.min(p.s.maxHp, p.hp + p.t.hpKill); const w = p.s.pw; if (w.killrush) { this.buff(p, 'kr', 'ms', .25, 3); this.buff(p, 'kr', 'aspd', .25, 3); } if (w.refund) for (const k in p.cds) p.cds[k] -= .4;
+      if (w.soul) p.res = Math.min(p.s.resMax, p.res + p.s.resMax * .04);
+      if (w.icicle && (e.chill > 0 || e.froz > 0)) for (let i = 0; i < 6; i++) this.shoot({ x: e.x, y: e.y, w: i * 1.047 + rnd(.5), a: { p, dt: 'cold', tags: ['proj'], mul: .35, proc: 1 }, sp: 360, life: .5, size: 6, look: 5 });
+      const fire = w.spread && e.dots.find((d) => d.dt === 'fire' && d.p === p); if (fire) { const l = []; this.near(e.x, e.y, 150, (q) => l.push(q)); for (const q of l.sort((u, v) => dist(u, e) - dist(v, e)).slice(0, 2)) { this.wake(q); this.dot(q, p, fire.dps / (1 + p.t.dot), 'fire'); this.fx.push(['bolt', R(e.x), R(e.y), R(q.x), R(q.y), 'fire']); } }
       if (w.explode) this.later(.08, () => { this.fx.push(['boom', R(e.x), R(e.y), 85, 'fire']); this.near(e.x, e.y, 85, (q) => { this.wake(q); this.raw(q, e.mh * .12, p); }); });
     }
     if (e.aff.includes('molten')) this.tele(e.x, e.y, 110, 1, mobDmg(this.depth) * 2.2 * this.power, 'fire');
@@ -139,15 +145,32 @@ export class Sim {
 
   // ───── урон по игрокам
   hurt(p, v, dt, src) {
-    if (p.down || p.inv > 0) return; const t = p.t, w = p.s.pw; if (Math.random() < p.s.dodge + (p.bt?.dodge || 0)) { this.fx.push(['t', R(p.x), R(p.y - 24), 'мимо']); return; }
+    if (p.down || p.inv > 0) return; const t = p.t, w = p.s.pw; if (Math.random() < p.s.dodge + (p.bt?.dodge || 0)) { this.fx.push(['t', R(p.x), R(p.y - 24), 'мимо']); if (w.reflex) this.buff(p, 'rx', 'aspd', .3, 3); return; }
     v *= rnd(1.1, .9) * (CLASSES[p.cls].take || 1); if (dt === 'phys') { const a = p.s.armor * (1 + (p.bt?.armor || 0)); v *= 1 - Math.min(.8, a / (a + 7 * v)); } else v *= 1 - p.s.res; if (w.statue && p.still > 1) v *= .8;
     if (w.manashield) { const m = Math.min(p.res * p.s.maxHp / 250, v * .35); p.res -= m * 250 / p.s.maxHp; v -= m; }
+    if (w.unbroken) v = Math.min(v, p.s.maxHp * .3);
+    p.calm = this.t; if (p.bar > 0) { const m = Math.min(p.bar, v); p.bar -= m; v -= m; this.fx.push(['t', R(p.x), R(p.y - 24), 'щит']); if (v < 1) return; }
+    if (w.retaliate && !(p.ret > this.t)) { p.ret = this.t + 2; this.around(p, 110, 1.2); }
     p.hp -= v; this.fx.push(['h', p.id, R(v)]); if (src && !src.dead) { if (t.thorns) this.raw(src, v * t.thorns, p); if (src.aff.includes('vampire')) src.hp = Math.min(src.mh, src.hp + src.mh * .06); }
     if (w.frostguard && p.fg < this.t) { p.fg = this.t + 5; this.fx.push(['nova', R(p.x), R(p.y), 150, 'cold']); this.near(p.x, p.y, 150, (e) => { e.froz = Math.max(e.froz, e.boss ? .3 : 1.5); e.chill = 3; e.chp = .4; }); }
     if (p.hp <= 0) {
       if (w.secondwind && p.wind2 < this.t) { p.wind2 = this.t + 60; p.hp = p.s.maxHp * .3; p.inv = 1.5; this.fx.push(['nova', R(p.x), R(p.y), 160, 'up']); return; }
       p.hp = 0; p.down = true; p.rev = 0; p.auras = []; p.atk = false; this.ev.push([null, { k: 'down', id: p.id, n: p.name }]);
     }
+  }
+  // Удар по всем вокруг игрока
+  around(p, r, mul) { r *= 1 + p.t.aoe; this.fx.push(['cone', R(p.x), R(p.y), 0, R(r), 3.14]); this.near(p.x, p.y, r, (e) => this.hit(e, { p, dt: 'phys', tags: ['melee', 'area'], mul, proc: 1 })); }
+  passives(p) { // навыки, которые срабатывают сами по времени
+    const w = p.s.pw; if (w.barrier && !(p.bar > 0) && this.t - (p.calm ?? -9) > 5) { p.bar = p.s.maxHp * .15; p.calm = this.t; }
+    if (p.autoT > this.t || !w.blades && !w.ghostarrow) return; p.autoT = this.t + .5; p.autoN = (p.autoN || 0) + 1;
+    if (w.blades && p.autoN % 2) { let on = 0; this.near(p.x, p.y, 92, () => { on = 1; }); if (on) this.around(p, 92, .45); }
+    if (w.ghostarrow && p.autoN % 3 === 0) { let b = null, bd = 400; for (const e of this.enemies.values()) { const d = dist(e, p); if (e.awake && d < bd && sees(this.map, p.x, p.y, e.x, e.y)) { bd = d; b = e; } } if (b) this.shoot({ x: p.x, y: p.y, w: Math.atan2(b.y - p.y, b.x - p.x), a: { p, dt: 'phys', tags: ['proj'], mul: .75, proc: 1 }, sp: 640, life: .8, size: 7, look: 5 }); }
+  }
+  // Обычная атака с учётом навыков «третий удар», «рунный клинок», «грозовой заряд»
+  strike(p) {
+    const w = p.s.pw, b = { ...CLASSES[p.cls].basic, basic: 1 }, n = p.swings = (p.swings || 0) + 1;
+    if (w.third && n % 3 === 0) { b.mul *= 2; b.stun = .5; if (b.r) b.r *= 1.2; } if (p.rune) { b.mul *= 2; p.rune = 0; }
+    this.exec(p, b); if (w.arc && n % 4 === 0) this.exec(p, { kind: 'chain', dt: 'light', tags: [], mul: .8, jumps: 3, range: 360, hop: 210, shock: .25, proc: 1 }); this.fx.push(['sw', p.id]);
   }
   // Предупреждение на земле, затем удар по игрокам в круге.
   tele(x, y, r, t, dmg, dt, src, f) { this.fx.push(['tele', R(x), R(y), R(r), t]); this.later(t, () => { if (src?.dead) return; this.fx.push(['boom', R(x), R(y), R(r), dt]); for (const p of this.players.values()) if (Math.hypot(p.x - x, p.y - y) < r + 8) this.hurt(p, dmg, dt, src); f?.(); }); }
@@ -174,7 +197,8 @@ export class Sim {
     if (p.down) { const h = alive.some((q) => dist(p, q) < 72); p.rev = Math.max(0, p.rev + (h ? dt : -dt * .5)); if (p.rev >= 2.5) { p.down = false; p.hp = p.s.maxHp * .4; p.inv = 2; p.rev = 0; this.fx.push(['up', R(p.x), R(p.y)]); } return; }
     p.led = alive.some((q) => q.s.pw.leader && dist(p, q) < 420);
     p.hp = Math.min(p.s.maxHp, p.hp + (p.s.regen + (p.led ? p.s.maxHp * .01 : 0)) * dt); p.res = Math.min(p.s.resMax, p.res + p.s.resRegen * dt);
-    if ((p.atkT -= dt) <= 0 && p.atk && !(p.leap > 0) && !p.auras.some((u) => u.a.kind === 'spin')) { const b = CLASSES[p.cls].basic; p.atkT = 1 / (b.rate * Math.max(.3, 1 + p.t.aspd)); this.exec(p, { ...b, basic: 1 }); this.fx.push(['sw', p.id]); }
+    if ((p.atkT -= dt) <= 0 && p.atk && !(p.leap > 0) && !p.auras.some((u) => u.a.kind === 'spin')) { const b = CLASSES[p.cls].basic; p.atkT = 1 / (b.rate * Math.max(.3, 1 + p.t.aspd)); this.strike(p); }
+    this.passives(p);
     p.auras = p.auras.filter((u) => {
       if (u.end < this.t) return false; const a = u.a;
       if (a.pull) this.near(p.x, p.y, u.r * 1.9, (e) => { if (!e.boss) { const d = dist(e, p) || 1; if (d > 30) move(this.map, e, (p.x - e.x) / d * a.pull * dt, (p.y - e.y) / d * a.pull * dt, e.r); } });

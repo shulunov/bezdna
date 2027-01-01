@@ -51,3 +51,23 @@ test('характеристики: очки за уровень, мана ма�
   assert.equal(b.resMax, a.resMax); assert.ok(c.resMax > b.resMax && c.resRegen > b.resRegen && c.w > b.w); assert.equal(H.attrPoints(h), 0); assert.deepEqual(H.validHero(JSON.parse(JSON.stringify(h))).attr, h.attr);
   const old = JSON.parse(JSON.stringify(h)); delete old.attr; assert.equal(H.attrPoints(H.validHero(old)), 30); old.attr = { str: 500 }; assert.equal(H.validHero(old).attr.str, 0); H.autoAttr(b.h ||= H.validHero({ ...old, attr: {} })); assert.equal(H.attrPoints(b.h), 0);
 });
+test('пассивные навыки: каждый есть в дереве и работает в бою', () => {
+  const ps = Object.values(NODES).filter((n) => n.t === 'passive'); assert.equal(ps.length, 18); assert.equal(new Set(ps.map((n) => n.pw)).size, 18);
+  const src = Sim.toString(); for (const n of ps) assert.ok(src.includes(`w.${n.pw}`) || src.includes(`pw.${n.pw}`), n.pw);
+  const all = Object.values(NODES); for (const n of ps) for (const m of all) if (m !== n) assert.ok(Math.hypot(n.x - m.x, n.y - m.y) > 38, `${n.id} ${m.id}`);
+  const arena = (cls, pw) => { const h = H.newHero('Т', cls), s = new Sim(makeMap(42, 1)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(h)); p.s.dodge = 0; p.s.crit = 0; p.inv = 0; if (pw) p.s.pw[pw] = 1; const foe = (dx) => { const e = s.spawn('zombie', p.x + dx, p.y, { awake: true }); e.hp = e.mh = 1e6; e.sp = 0; e.dmg = 0; return e; }; return { s, p, foe }; };
+  const swing = (pw, n) => { const { s, p, foe } = arena('warrior', pw), e = foe(50); p.ax = e.x; p.ay = e.y; if (pw === 'runeblade') p.rune = 1; for (let i = 0; i < n; i++) s.strike(p); return 1e6 - e.hp; };
+  assert.ok(swing('third', 3) > swing('', 3) * 1.15); assert.ok(swing('runeblade', 1) > swing('', 1) * 1.5); assert.ok(swing('firststrike', 1) > swing('', 1) * 1.2); assert.ok(swing('arc', 4) > swing('', 4) * 1.05);
+  { const { s, p } = arena('mage', 'insight'); p.res = 1e3; for (let i = 0; i < 5; i++) { p.cds = {}; if (i === 4) p.res = 0; s.cast('a', 0); } assert.equal(p.casts, 5); }
+  { const { s, p } = arena('warrior', 'unbroken'); s.hurt(p, 1e6, 'cold'); assert.ok(!p.down && p.hp > p.s.maxHp * .65); }
+  { const { s, p } = arena('mage', 'barrier'); run(s, .1); const hp = p.hp; s.hurt(p, 1, 'cold'); assert.equal(p.hp, hp); }
+  { const { s, p, foe } = arena('warrior', 'retaliate'), e = foe(60); s.hurt(p, 5, 'cold'); assert.ok(e.hp < 1e6); }
+  { const { s, p, foe } = arena('mage', 'spread'), a = foe(50), b = foe(90); s.dot(a, p, 5, 'fire'); s.kill(a, p); assert.ok(b.dots.length); }
+  { const { s, p, foe } = arena('mage', 'icicle'), a = foe(50); a.chill = 2; s.projs.clear(); s.kill(a, p); assert.equal(s.projs.size, 6); }
+  { const { s, p, foe } = arena('mage', 'soul'), a = foe(50); p.res = 0; s.kill(a, p); assert.ok(p.res > 0); }
+  for (const pw of ['blades', 'ghostarrow']) { const { s, foe } = arena('ranger', pw), e = foe(70); run(s, 3); assert.ok(e.hp < 1e6, pw); }
+  { const { s, p, foe } = arena('warrior', 'frenzy'), e = foe(50); p.ax = e.x; p.ay = e.y; for (let i = 0; i < 15; i++) s.strike(p); run(s, .05); assert.ok(Math.abs(p.bt.aspd - .3) < 1e-9); }
+});
+test('мана есть у воина: полная в начале, тратится, растёт от интеллекта', () => {
+  const h = H.newHero('В', 'warrior'), a = H.derive(h); assert.ok(a.resRegen > 0); const s = new Sim(makeMap(3, 1)), p = s.addPlayer('a', info(h)); assert.equal(p.res, a.resMax); s.cast('a', 0); assert.ok(p.res < a.resMax); h.level = 9; h.attr.int = 24; assert.ok(H.derive(h).resMax > a.resMax && H.derive(h).resRegen > a.resRegen);
+});

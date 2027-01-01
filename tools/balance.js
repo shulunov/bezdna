@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { availableParallelism } from 'node:os';
 import * as D from '../js/data.js'; import * as H from '../js/hero.js'; import * as M from '../js/map.js'; import { Sim } from '../js/sim.js'; import { pathTo } from '../js/tree.js';
-const GOAL = { mage: ['0c0n', '0c1n', '0c3n', '5c2n', '0c2n', '4c1n', '5c0n'], ranger: ['2c0n', '2c1n', '2c3n', '2c2n', '3c2n', '2k0', '1c0n'], warrior: ['4c1n', '4c0n', '4c2n', '3c1n', '3c2n', '4c3n', '5c0n'] }, T = 48, dt = 1 / 30;
+const GOAL = { mage: ['0s0', '0c0n', '0c1n', '0c3n', '5c2n', '0c2n', '4c1n', '5c0n'], ranger: ['2s0', '2c0n', '2c1n', '2c3n', '2c2n', '3c2n', '2k0', '1c0n'], warrior: ['4s0', '4c1n', '4c0n', '4c2n', '3c1n', '3c2n', '4c3n', '5c0n'] }, T = 48, dt = 1 / 30;
 function play(team, seed, maxD, budget) {
   const t0 = Date.now(), bots = team.map((c, i) => ({ id: 'b' + i, h: H.newHero('b', c), r: D.CLASSES[c].basic.range }));
   const info = (b) => ({ name: 'b', cls: b.h.cls, level: b.h.level, s: H.derive(b.h), slots: b.h.slots, runes: b.h.runes });
