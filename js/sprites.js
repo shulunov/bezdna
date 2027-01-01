@@ -34,6 +34,7 @@ Object.assign(A, {
   chest: [{ k: '#17111b', h: '#aeb4c2', H: '#747b8c', g: '#d9b04a' }, '.kkk... khhhkk. khhhhkk khHhhhh kkkhhhg ..khhhg ..khHHg ..khhhg ..khhHg ..kHHHg ..kgggg ..khhHk .khhHHk .kkkkkk'],
   potion: [{ k: '#17111b', w: '#cfd8e6', r: '#d8392e', R: '#ff7a66', b: '#8a5a2e' }, '....kbb ....kbb ....kkk ....kww ....kww ...kwww ..kwwww .kwrrrr .krRrrr krRRrrr krRrrrr krrrrrr .krrrrr ..kkkkk'],
 });
+A.mpotion = [{ ...A.potion[0], r: '#3767d8', R: '#8db4ff' }, A.potion[1]];
 const cache = {};
 // frame 0/1 — шаг левой/правой, white — вспышка при ударе или заморозке
 export function sprite(name, frame = 0, tint) {

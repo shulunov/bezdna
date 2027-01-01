@@ -1,5 +1,5 @@
 // Герой: создание, предметы, расчёт характеристик. Всё хранится у самого игрока.
-import { CLASSES, STATS, POWERS, SKILLS, RUNE_LEVELS, MAX_LEVEL, xpNeed, ATTR, MAIN_DMG, ATTR_PER_LEVEL } from './data.js';
+import { CLASSES, STATS, POWERS, SKILLS, RUNE_LEVELS, MAX_LEVEL, xpNeed, ATTR, MAIN_DMG, ATTR_PER_LEVEL, MANA } from './data.js';
 import { NODES, START, connected } from './tree.js';
 
 export const SLOTS = { weapon: 'Оружие', helm: 'Шлем', chest: 'Доспех', gloves: 'Перчатки', boots: 'Сапоги', amulet: 'Амулет', ring: 'Кольцо' };
@@ -11,7 +11,7 @@ export const BAG = 40;
 const grow = (il) => 1.095 ** (il - 1);
 // [характеристика, база, где встречается, растёт ли с уровнем вещи как абсолютное число]
 const AFFIX = [ // последний знак: 1 — растёт как урон и здоровье, 2 — целые числа характеристик
-  ['str', 4, 'weapon helm chest gloves ring amulet', 2], ['dex', 4, 'weapon helm gloves boots ring amulet', 2], ['vit', 4, 'helm chest boots gloves ring amulet', 2], ['int', 4, 'weapon helm chest ring amulet', 2],
+  ['str', 4, 'weapon helm chest gloves boots ring amulet', 2], ['dex', 4, 'weapon helm chest gloves boots ring amulet', 2], ['int', 4, 'weapon helm chest gloves ring amulet', 2],
   ['dmg', .08, 'weapon amulet ring'], ['phys', .12, 'weapon gloves amulet'], ['fire', .12, 'weapon ring amulet'], ['cold', .12, 'weapon ring amulet'], ['light', .12, 'weapon ring amulet'],
   ['melee', .12, 'weapon gloves'], ['proj', .12, 'weapon gloves'], ['area', .12, 'weapon helm'], ['aspd', .06, 'weapon gloves ring'], ['crit', .025, 'weapon gloves amulet ring helm'], ['critm', .14, 'weapon gloves amulet'],
   ['hpF', 14, 'helm chest gloves boots ring amulet', 1], ['hp', .05, 'chest helm'], ['armor', .1, 'helm chest gloves boots'], ['dodge', .03, 'boots chest gloves'], ['res', .05, 'helm chest boots ring amulet'],
@@ -65,18 +65,19 @@ export function itemLines(it) {
 }
 // Грубая оценка вещи — только для стрелочек «лучше/хуже».
 export function itemScore(it, cls) {
-  if (!it) return 0; const u = upMul(it), g = grow(it.il), b = CLASSES[cls].basic; let s = (it.w ? it.w / 10 * 6 : 0) + (it.a ? it.a / 10 : 0);
+  if (!it) return 0; const u = upMul(it), g = grow(it.il), mage = cls === 'mage', way = cls === 'warrior' ? 'melee' : 'proj'; let s = (it.w ? it.w / 10 * 6 : 0) + (it.a ? it.a / 10 : 0);
   for (const [k, , , flat] of AFFIX) if (it.m[k]) {
     const base = AFFIX.find((a) => a[0] === k)[1]; let w = 1;
-    if (k === 'melee' || k === 'proj') w = b.tags.includes(k) ? 1.3 : .1;
+    if (k === 'melee' || k === 'proj') w = k === way ? 1.3 : .1;
     if (['mf', 'gold', 'thorns'].includes(k)) w = .4;
-    if (ATTR[k]) w = k === CLASSES[cls].main ? 1.4 : k === 'vit' ? 1.1 : .5;
+    if (mage && ['aspd', 'phys', 'bleed'].includes(k)) w = .2; // маг бьёт посохом только от нужды
+    if (ATTR[k]) w = k === CLASSES[cls].main ? 1.4 : k === 'str' ? 1 : .7;
     s += it.m[k] / base * w * (flat === 1 ? 1 : g ** .5);
   }
   return (s + (it.pw ? 4 * g ** .5 : 0)) * u;
 }
 
-export const newHero = (name, cls) => ({ id: uid(), v: 1, name, cls, level: 1, xp: 0, gold: 0, depth: 1, talents: [], slots: [CLASSES[cls].skills[0], null, null, null], runes: {}, eq: { weapon: { id: uid(), slot: 'weapon', il: 1, rar: 0, up: 0, m: {}, w: 10, n: NAMES.weapon[WEAPON[cls]] } }, bag: [], kills: 0, attr: { str: 0, dex: 0, vit: 0, int: 0 } });
+export const newHero = (name, cls) => ({ id: uid(), v: 1, name, cls, level: 1, xp: 0, gold: 0, depth: 1, talents: [], slots: [CLASSES[cls].skills[0], null, null, null], runes: {}, eq: { weapon: { id: uid(), slot: 'weapon', il: 1, rar: 0, up: 0, m: {}, w: 10, n: NAMES.weapon[WEAPON[cls]] } }, bag: [], kills: 0, attr: { str: 0, dex: 0, int: 0 } });
 export const attrPoints = (h) => (h.level - 1) * ATTR_PER_LEVEL - Object.values(h.attr).reduce((a, b) => a + b, 0);
 // Раздать свободные очки так, как советует класс
 export function autoAttr(h) { const a = CLASSES[h.cls].auto; for (let i = (h.level - 1) * ATTR_PER_LEVEL - attrPoints(h); attrPoints(h) > 0; i++) h.attr[a[i % a.length]]++; }
@@ -110,6 +111,7 @@ export function validHero(h) {
   return o;
 }
 
+const LEVEL_DMG = .018; // прибавка урона за уровень, и обычной атаке, и умениям
 // Итоговые характеристики: их гость отправляет ведущему.
 export function derive(h) {
   const c = CLASSES[h.cls], t = Object.fromEntries(Object.keys(STATS).map((k) => [k, 0])), pw = {};
@@ -119,17 +121,17 @@ export function derive(h) {
   for (const id of h.talents) { add(NODES[id].m); if (NODES[id].pw) pw[NODES[id].pw] = 1; }
   for (const it of Object.values(h.eq)) if (it) { const u = upMul(it); add(it.m, u); if (it.w) w = it.w * u; if (it.a) a += it.a * u; if (it.pw) pw[it.pw] = 1; }
   if (pw.barrage) t.projN += 2; if (pw.overload) t.critm -= .5;
-  const at = Object.fromEntries(Object.keys(ATTR).map((k) => [k, Math.round(c.attr[k] + h.attr[k] + t[k])])); a += at.str * ATTR.str.armor;
+  const at = Object.fromEntries(Object.keys(ATTR).map((k) => [k, Math.round(c.attr[k] + h.attr[k] + t[k])])); a += at.dex * ATTR.dex.armor;
   const armor = (a + t.armorF) * (1 + t.armor) * (pw.juggernaut ? 2 : 1);
-  return { t, pw, at, w: w * (1 + h.level * .005) * (1 + at[c.main] * MAIN_DMG) * .885, armor, maxHp: Math.round((56 + h.level * 7 + at.vit * ATTR.vit.hp + t.hpF) * (1 + t.hp) * (pw.glass ? .6 : 1)), regen: .5 + h.level * .06 + at.vit * ATTR.vit.regen + t.regen,
-    resMax: Math.round((c.resMax + at.int * ATTR.int.mana) * (1 + t.mana)), resRegen: (c.resRegen + at.int * c.resInt) * (1 + t.manaR), gain: c.gain * (1 + t.manaR), dodge: pw.juggernaut ? 0 : Math.min(.6, .022 + at.dex * ATTR.dex.dodge + t.dodge), res: Math.min(.75, t.res + at.int * ATTR.int.res),
-    crit: .035 + at.dex * ATTR.dex.crit + t.crit, critm: 1.6 + t.critm, speed: 185 * (1 + Math.min(.6, t.ms)), cdr: 1 + t.cdr };
+  return { t, pw, at, w: w * (1 + (h.level - 1) * LEVEL_DMG), atk: 1 + at[c.main] * MAIN_DMG, aspd: at.dex * ATTR.dex.aspd, armor, maxHp: Math.round((56 + h.level * 7 + at.str * ATTR.str.hp + t.hpF) * (1 + t.hp) * (pw.glass ? .6 : 1)), regen: .5 + h.level * .06 + at.str * ATTR.str.regen + t.regen,
+    resMax: Math.round((MANA.base + h.level * MANA.level + at.int * ATTR.int.mana) * (1 + t.mana)), resRegen: (MANA.regen + at.int * ATTR.int.regen) * (1 + t.manaR), dodge: pw.juggernaut ? 0 : Math.min(.6, .03 + t.dodge), res: Math.min(.75, t.res),
+    crit: t.crit, critm: 1.6 + t.critm, speed: 185 * (1 + Math.min(.6, t.ms)), cdr: 1 + t.cdr };
 }
-// Умения мага и охотницы дорожают на 2% за уровень: без интеллекта ресурса не хватит
-export const skillCost = (cost, cls, level) => Math.round(cost * (CLASSES[cls].resInt ? 1 + (level - 1) * .02 : 1));
+// Умения дорожают на 2% за уровень: без интеллекта маны не хватит
+export const skillCost = (cost, level) => Math.round(cost * (1 + (level - 1) * .02));
 export const skillParams = (id, rune) => ({ ...SKILLS[id], ...(rune != null ? SKILLS[id].runes[rune]?.p : null) });
-// Примерный урон в секунду обычной атакой — для листа персонажа.
-export function sheetDps(h) {
+// Обычная атака для листа персонажа: урон одного удара (с учётом среднего крита) и ударов в секунду.
+export function sheetAttack(h) {
   const s = derive(h), b = CLASSES[h.cls].basic;
-  return s.w * b.mul * b.rate * (1 + s.t.dmg + s.t[b.dt] + b.tags.reduce((x, k) => x + s.t[k], 0)) * (1 + s.t.aspd) * (1 + Math.min(1, s.crit) * (s.critm - 1)) * (s.pw.glass ? 1.5 : 1);
+  return { hit: s.w * s.atk * b.mul * (1 + s.t.dmg + s.t[b.dt] + b.tags.reduce((x, k) => x + s.t[k], 0)) * (1 + Math.min(1, s.crit) * (s.critm - 1)) * (s.pw.glass ? 1.5 : 1), rate: b.rate * (1 + s.aspd + s.t.aspd) };
 }

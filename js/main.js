@@ -86,12 +86,12 @@ function loot(x, y, d, kind) {
 }
 function onEvent(e) {
   switch (e.k) {
-    case 'kill': { hero.kills++; if (potions < 3 && ++charge >= (e.b ? 1 : KILLS_PER_POTION)) { charge = 0; potions++; } const up = addXp(hero, mobXp(e.d) * ENEMIES[e.t].xp * (e.b ? (e.b > 1 ? 30 : 14) : e.el ? 5 : 1) * (1 + stats.t.xp)); dirty = true;
+    case 'kill': { hero.kills++; if ((potions < 3 || manaPots < 3) && ++charge >= (e.b ? 1 : KILLS_PER_POTION)) { charge = 0; morePotions(); } const up = addXp(hero, mobXp(e.d) * ENEMIES[e.t].xp * (e.b ? (e.b > 1 ? 30 : 14) : e.el ? 5 : 1) * (1 + stats.t.xp)); dirty = true;
       loot(e.x, e.y, e.d, e.b > 1 ? 'boss' : e.b ? 'guard' : e.el ? 'elite' : 'mob'); if (up) { toast(`Уровень ${hero.level}`, 1); const sk = CLASSES[hero.cls].skills.find((s) => SKILLS[s].lvl <= hero.level && SKILLS[s].lvl > hero.level - up); if (sk) toast(`Новое умение: ${SKILLS[sk].n}`); view.burst(me.x, me.y, '#ffe08a', 40, 200); sound('level'); changed(); }
       if (e.b) { hero.depth = Math.max(hero.depth, e.d + 1); save(); toast('Страж повержен. Войдите в портал', 1); } break; }
-    case 'chest': loot(e.x, e.y, e.d, 'chest'); if (potions < 3) potions++; sound('rare'); break;
+    case 'chest': loot(e.x, e.y, e.d, 'chest'); morePotions(); sound('rare'); break;
     case 'leap': me.leap = { x0: me.x, y0: me.y, x: e.x, y: e.y, t: 0, d: e.t }; sound('dash'); break;
-    case 'warp': me.x = e.x; me.y = e.y; me.leap = me.dash = null; potions = 3; break;
+    case 'warp': me.x = e.x; me.y = e.y; me.leap = me.dash = null; potions = manaPots = 3; break;
     case 'down': if (e.id === myId) { hero.gold = Math.floor(hero.gold * .95); dirty = true; toast(roster.size > 1 ? 'Вы ранены. Друг может вас поднять' : 'Вы погибли', 1); } else toast(`${esc(e.n)}: нужна помощь`); break;
     case 'say': toast(esc(e.t)); break;
   }
@@ -103,12 +103,12 @@ function toast(html, big) { const p = document.createElement('p'); p.innerHTML =
 initUI({ get hero() { return hero; }, opts, saveOpts, changed, sound, get shop() { return atShop(); }, closed() { if (!playing && $('#solo')) camp(); } });
 
 // ───── управление
-const me = { x: 0, y: 0, ax: 1, ay: 0, moving: false, dash: null, leap: null, dashCd: 0, fx: 1, fy: 0 }; let potions = 3, charge = 0;
+const me = { x: 0, y: 0, ax: 1, ay: 0, moving: false, dash: null, leap: null, dashCd: 0, fx: 1, fy: 0 }; let potions = 3, manaPots = 3, charge = 0;
 const keys = new Set(), mouse = { x: 0, y: 0, down: false, used: false }, stick = { id: null, x: 0, y: 0 };
 const typing = (e) => /INPUT|TEXTAREA/.test(e.target.tagName);
 addEventListener('keydown', (e) => {
   if (typing(e) || !playing) return; if (e.code === 'Escape') { if (isOpen()) closePanel(); else pauseMenu(); return; } if (e.repeat || e.metaKey || e.ctrlKey) return; const pn = { KeyI: 'hero', KeyC: 'hero', KeyT: 'tree', KeyK: 'skills' }[e.code]; if (pn && !screen.innerHTML) { openPanel(pn); return; }
-  if (isOpen() || screen.innerHTML) return; keys.add(e.code); const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0) cast(n); if (e.code === 'Space') { e.preventDefault(); dash(); } if (e.code === 'KeyQ') potion();
+  if (isOpen() || screen.innerHTML) return; keys.add(e.code); const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0) cast(n); if (e.code === 'Space') { e.preventDefault(); dash(); } if (e.code === 'KeyQ') potion(); if (e.code === 'KeyE') manaPotion();
 });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); mouse.down = false; });
 const cv = $('#game'); cv.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -124,12 +124,15 @@ const downed = () => view.players.get(myId)?.f & 1;
 const act = (m, f) => { if (sim) f(); else guest?.send(m); };
 function cast(n) { if (!playing || downed() || !hero.slots[n]) return; const [ax, ay] = aim(true); me.ax = ax; me.ay = ay; act({ k: 'c', s: n, x: me.x, y: me.y, ax, ay }, () => { sim.input(myId, { x: me.x, y: me.y, ax, ay }); sim.cast(myId, n); }); }
 function potion() { const p = view.players.get(myId); if (!playing || !potions || !p || p.f & 1 || p.hp >= p.mh) return; potions--; act({ k: 'pot' }, () => sim.potion(myId)); }
+function manaPotion() { const p = view.players.get(myId); if (!playing || !manaPots || !p || p.f & 1 || p.rs >= p.rm) return; manaPots--; act({ k: 'mpot' }, () => sim.manaPotion(myId)); }
+const morePotions = () => { potions = Math.min(3, potions + 1); manaPots = Math.min(3, manaPots + 1); };
 function dash() { if (!playing || me.dashCd > 0 || downed() || me.leap) return; const [x, y] = dir(); const l = Math.hypot(x, y); if (l) { me.fx = x / l; me.fy = y / l; } me.dashCd = 1.8; me.dash = { t: .17, x: me.fx * 980, y: me.fy * 980 }; sound('dash'); act({ k: 'dash' }, () => sim.dash(myId)); }
 function dir() { let x = stick.x, y = stick.y; if (keys.has('KeyD') || keys.has('ArrowRight')) x++; if (keys.has('KeyA') || keys.has('ArrowLeft')) x--; if (keys.has('KeyS') || keys.has('ArrowDown')) y++; if (keys.has('KeyW') || keys.has('ArrowUp')) y--; const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; }
 const cursor = () => [mouse.x / R.z + (R.cam?.x0 || 0), mouse.y / R.z + (R.cam?.y0 || 0)];
-let foe = null;
+let foe = null, foeD = 0;
 function aim(skill) { if (mouse.used && (skill || mouse.down)) return cursor(); if (foe) return [foe.x, foe.y]; return [me.x + me.fx * 200, me.y + me.fy * 200]; }
-function findFoe() { foe = null; let b = CLASSES[hero.cls].basic.range + 60; for (const e of view.enemies.values()) { const d = Math.hypot(e.x - me.x, e.y - me.y) - 14 * e.size; if (d < b && sees(R.map, me.x, me.y, e.x, e.y)) { b = d; foe = e; } } }
+// aim — как далеко целятся умения, если обычная атака ближняя
+function findFoe() { foe = null; const c = CLASSES[hero.cls]; let b = c.aim || c.basic.range + 60; for (const e of view.enemies.values()) { const d = Math.hypot(e.x - me.x, e.y - me.y) - 14 * e.size; if (d < b && sees(R.map, me.x, me.y, e.x, e.y)) { foeD = b = d; foe = e; } } }
 // Торговля доступна в лагере и в начальной комнате глубины
 const atShop = () => { if (!playing) return true; const o = R.map.rooms[0], x = me.x / 48, y = me.y / 48; return x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h; };
 function moveMe(dt) {
@@ -143,7 +146,7 @@ function moveMe(dt) {
 const roster = new Map(); // id → {name, cls}
 function enter(depth, seed, e, start) {
   epoch = e; for (const q of view.drops) take(q, true); const map = makeMap(seed, depth); R.setMap(map); Object.assign(view, { zones: [], teles: [], lines: [], traps: [], drops: [], fx: [], parts: [], floats: [], auras: [], props: '', portal: null, boss: null }); for (const m of [view.players, view.enemies, view.projs]) m.clear();
-  [me.x, me.y] = start || map.start; me.leap = me.dash = null; potions = 3; charge = 0; playing = true; screen.innerHTML = ''; hud.hidden = false; $('#depth').textContent = `Глубина ${depth}`; toast(`Глубина ${depth}: ${biomeOf(depth).n}${isBossDepth(depth) ? '. Здесь ждёт владыка' : ''}`, 1); drawSkills(); badges(); save(); return map;
+  [me.x, me.y] = start || map.start; me.leap = me.dash = null; potions = manaPots = 3; charge = 0; playing = true; screen.innerHTML = ''; hud.hidden = false; $('#depth').textContent = `Глубина ${depth}`; toast(`Глубина ${depth}: ${biomeOf(depth).n}${isBossDepth(depth) ? '. Здесь ждёт владыка' : ''}`, 1); drawSkills(); badges(); save(); return map;
 }
 function hostLevel(depth) {
   const seed = Math.floor(Math.random() * 2 ** 31), map = enter(depth, seed, epoch + 1); sim = new Sim(map); roster.set(myId, { name: hero.name, cls: hero.cls }); const p = sim.addPlayer(myId, info()); me.x = p.x; me.y = p.y;
@@ -165,7 +168,7 @@ function step(dt) {
     if (guests.size && (sendT -= dt) <= 0) { sendT = .05; for (const [id, g] of guests) if (g.e === epoch) host.send(id, { s: sim.snap(id), fx: fxQ, e: epoch }, true); fxQ = []; }
   } else if (guest) { while (acc >= FPS) { acc -= FPS; moveMe(FPS); tickView(FPS); } findFoe(); if ((sendT -= dt) <= 0) { sendT = .045; guest.send({ ...myInput(), e: epoch }, true); } }
 }
-function myInput() { const auto = opts.auto && foe && !isOpen(), on = mouse.down || auto; const [ax, ay] = aim(false); if (on) { me.ax = ax; me.ay = ay; } else if (mouse.used) [me.ax, me.ay] = cursor(); else { me.ax = me.x + me.fx * 100; me.ay = me.y + me.fy * 100; } return { x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, ax: Math.round(me.ax), ay: Math.round(me.ay), atk: !!on }; }
+function myInput() { const auto = opts.auto && foe && foeD < CLASSES[hero.cls].basic.range + 60 && !isOpen(), on = mouse.down || auto; const [ax, ay] = aim(false); if (on) { me.ax = ax; me.ay = ay; } else if (mouse.used) [me.ax, me.ay] = cursor(); else { me.ax = me.x + me.fx * 100; me.ay = me.y + me.fy * 100; } return { x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, ax: Math.round(me.ax), ay: Math.round(me.ay), atk: !!on }; }
 function applyEvents(ev) { for (const [to, e] of ev) { if (!to || to === myId) onEvent(e); if (host) { if (!to) host.all({ k: 'ev', e, n: epoch }); else if (to !== myId) host.send(to, { k: 'ev', e, n: epoch }); } } }
 const raf = (t) => { requestAnimationFrame(raf); if (!document.hidden) frame(t); }; requestAnimationFrame(raf);
 // Свёрнутая вкладка ведущего продолжает считать бой для друзей: таймер в отдельном потоке браузер не усыпляет.
@@ -174,16 +177,16 @@ addEventListener('pagehide', () => hero && save()); document.addEventListener('v
 
 // ───── HUD
 function drawSkills() {
-  const b = $('#skills'), items = [...hero.slots.map((s, i) => ({ s, ic: s && SKILLS[s].ic, key: i + 1, f: () => cast(i), n: s ? SKILLS[s].n : 'Пусто' })), { ic: '💨', key: '␣', f: dash, n: 'Рывок', id: 'dash' }, { ic: 'potion', key: 'Q', f: potion, n: 'Зелье', id: 'pot' }];
+  const b = $('#skills'), items = [...hero.slots.map((s, i) => ({ s, ic: s && SKILLS[s].ic, key: i + 1, f: () => cast(i), n: s ? SKILLS[s].n : 'Пусто' })), { ic: '💨', key: '␣', f: dash, n: 'Рывок', id: 'dash' }, { ic: 'potion', key: 'Q', f: potion, n: 'Зелье здоровья', id: 'pot' }, { ic: 'mpotion', key: 'E', f: manaPotion, n: 'Зелье маны', id: 'mpot' }];
   b.innerHTML = items.map((i) => `<button class="sk" title="${i.n}" aria-label="${i.n}">${i.ic ? `<img src="${icon(i.ic)}" alt="">` : ''}<span class="cd"></span><span class="n"></span><small>${i.key === '␣' ? 'Проб.' : i.key}</small></button>`).join('');
-  [...b.children].forEach((e, i) => { e.onpointerdown = (ev) => { ev.preventDefault(); items[i].f(); }; }); const c = CLASSES[hero.cls]; hud.style.setProperty('--c', c.resColor);
+  [...b.children].forEach((e, i) => { e.onpointerdown = (ev) => { ev.preventDefault(); items[i].f(); }; });
 }
 function drawHud() {
   const p = view.players.get(myId); if (!p) return; const m = view.me, b = $('#skills').children;
   const gl = (q, v, mx) => { const e = $(q); e.children[0].style.height = `${clamp(v / mx, 0, 1) * 100}%`; e.children[1].textContent = short(v); }; gl('.globe.hp', p.hp, p.mh); gl('.globe.rs', p.rs, p.rm); $('#xp i').style.width = `${hero.level >= MAX_LEVEL ? 100 : hero.xp / xpNeed(hero.level) * 100}%`;
-  hero.slots.forEach((s, i) => { if (!s || !b[i]) return; const sk = SKILLS[s], cd = m?.cd[i] || 0, rn = hero.runes[s] != null && sk.runes[hero.runes[s]].p.cd || sk.cd; b[i].children[1].style.setProperty('--k', clamp(cd / (rn / (m?.cdr || 1)), 0, 1)); b[i].children[2].textContent = cd > .9 ? Math.ceil(cd) : ''; b[i].classList.toggle('poor', !stats.pw.bloodcast && p.rs < skillCost(sk.cost, hero.cls, hero.level)); });
-  if (b[4]) b[4].children[1].style.setProperty('--k', clamp(me.dashCd / 1.8, 0, 1)); if (b[5]) { b[5].children[2].textContent = potions; b[5].classList.toggle('poor', !potions); }
-  const mates = [...view.players.values()].filter((q) => isTouch || q.id !== myId).sort((a, q) => (q.id === myId) - (a.id === myId)); $('#party').innerHTML = mates.map((q) => `<div class="mate" style="--c:${CLASSES[q.cls].resColor}"><b>${esc(q.name)}, ${q.level}${q.f & 1 ? ' (ранен)' : ''}</b><div><i style="width:${q.hp / q.mh * 100}%"></i></div><div><i class="r" style="width:${q.rs / q.rm * 100}%"></i></div></div>`).join('');
+  hero.slots.forEach((s, i) => { if (!s || !b[i]) return; const sk = SKILLS[s], cd = m?.cd[i] || 0, rn = hero.runes[s] != null && sk.runes[hero.runes[s]].p.cd || sk.cd; b[i].children[1].style.setProperty('--k', clamp(cd / (rn / (m?.cdr || 1)), 0, 1)); b[i].children[2].textContent = cd > .9 ? Math.ceil(cd) : ''; b[i].classList.toggle('poor', !stats.pw.bloodcast && p.rs < skillCost(sk.cost, hero.level)); });
+  if (b[4]) b[4].children[1].style.setProperty('--k', clamp(me.dashCd / 1.8, 0, 1)); if (b[5]) { b[5].children[2].textContent = potions; b[5].classList.toggle('poor', !potions); } if (b[6]) { b[6].children[2].textContent = manaPots; b[6].classList.toggle('poor', !manaPots); }
+  const mates = [...view.players.values()].filter((q) => isTouch || q.id !== myId).sort((a, q) => (q.id === myId) - (a.id === myId)); $('#party').innerHTML = mates.map((q) => `<div class="mate" ><b>${esc(q.name)}, ${q.level}${q.f & 1 ? ' (ранен)' : ''}</b><div><i style="width:${q.hp / q.mh * 100}%"></i></div><div><i class="r" style="width:${q.rs / q.rm * 100}%"></i></div></div>`).join('');
   const bo = $('#boss'); bo.hidden = !view.boss; if (view.boss) { bo.children[0].textContent = view.boss[0]; $('#boss i').style.width = view.boss[1] * 100 + '%'; }
 }
 
@@ -195,7 +198,7 @@ async function openRoom() {
     msg: (id, m, fast) => {
       const g = guests.get(id); if (fast) { if (g && sim && m.e === epoch) sim.input(id, m); return; }
       if (m.k === 'hi' || m.k === 'info') { const i = cleanInfo(m.info); if (!i) return; if (m.k === 'hi') { const n = { info: i }; guests.set(id, n); roster.set(id, { name: i.name, cls: i.cls }); toast(`${esc(i.name)} в группе. Враги стали сильнее`); if (sim) addGuest(id, n); else host.send(id, { k: 'wait' }); shareRoster(); lobby(); } else if (g) { g.info = i; sim?.setInfo(id, i); } return; }
-      if (!g || !sim) return; if (m.k === 'c') { sim.input(id, { ...m, atk: sim.players.get(id)?.atk }); sim.cast(id, m.s); } if (m.k === 'dash') sim.dash(id); if (m.k === 'pot') sim.potion(id);
+      if (!g || !sim) return; if (m.k === 'c') { sim.input(id, { ...m, atk: sim.players.get(id)?.atk }); sim.cast(id, m.s); } if (m.k === 'dash') sim.dash(id); if (m.k === 'pot') sim.potion(id); if (m.k === 'mpot') sim.manaPotion(id);
     } });
   try { await host.start(); } catch { host = null; throw new Error('Не удалось создать комнату, проверьте интернет'); }
 }
@@ -244,7 +247,7 @@ function lobby(first) {
 function waiting() { if (playing) return; show(`<h2>Вы в комнате</h2>${people()}<p>Ждём, пока ведущий начнёт.</p><button id="no">Выйти</button>`); drawPics(); on('#no', () => leave()); }
 function pauseMenu() {
   if (screen.innerHTML && playing) { screen.innerHTML = ''; return; } if (!playing) return; keys.clear();
-  show(`<h2>${host || guest ? 'Меню (игра не останавливается)' : 'Пауза'}</h2>${host ? `<p>Код комнаты</p><div class="code">${host.code}</div>` : ''}<button id="go" class="main">Продолжить</button><button id="au">Обычная атака сама: ${opts.auto ? 'да' : 'нет'}</button><button id="mu">Звук: ${opts.mute ? 'выключен' : 'включён'}</button>${!host && !guest ? '<button id="ro">Открыть комнату для друзей</button>' : ''}<button id="ex">Выйти в лагерь</button><p class="err"></p><p>${isTouch ? 'Левая часть экрана — бег, кнопки справа — умения, рывок и зелье.' : 'WASD — бег, мышь — прицел, левая кнопка — атака, 1–4 — умения, правая кнопка — первое умение, пробел — рывок, Q — зелье, I — герой, T — таланты, K — умения.'}</p>`);
+  show(`<h2>${host || guest ? 'Меню (игра не останавливается)' : 'Пауза'}</h2>${host ? `<p>Код комнаты</p><div class="code">${host.code}</div>` : ''}<button id="go" class="main">Продолжить</button><button id="au">Обычная атака сама: ${opts.auto ? 'да' : 'нет'}</button><button id="mu">Звук: ${opts.mute ? 'выключен' : 'включён'}</button>${!host && !guest ? '<button id="ro">Открыть комнату для друзей</button>' : ''}<button id="ex">Выйти в лагерь</button><p class="err"></p><p>${isTouch ? 'Левая часть экрана — бег, кнопки справа — умения, рывок и зелья: красное лечит, синее даёт ману.' : 'WASD — бег, мышь — прицел, левая кнопка — атака, 1–4 — умения, правая кнопка — первое умение, пробел — рывок, Q — зелье здоровья, E — зелье маны, I — герой, T — таланты, K — умения.'}</p>`);
   on('#go', () => { screen.innerHTML = ''; }); on('#au', () => { opts.auto = !opts.auto; saveOpts(); screen.innerHTML = ''; pauseMenu(); }); on('#mu', () => { opts.mute = !opts.mute; saveOpts(); screen.innerHTML = ''; pauseMenu(); }); on('#ex', () => leave());
   on('#ro', async (e) => { e.target.disabled = true; try { await openRoom(); screen.innerHTML = ''; pauseMenu(); } catch (x) { e.target.disabled = false; screen.querySelector('.err').textContent = x.message; } });
 }
