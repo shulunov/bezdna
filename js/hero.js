@@ -26,9 +26,9 @@ const NAMES = { weapon: ['Клинок', 'Посох', 'Лук', 'Секира']
 const OF = ['ночи', 'ворона', 'стража', 'бездны', 'волка', 'пепла', 'зимы', 'грозы', 'змеи', 'короля', 'забытых', 'охоты'];
 // Доспехи у каждого класса свои: вид, названия и сколько дают брони
 export const GEAR = {
-  warrior: { t: 'латы', a: 1.15, helm: ['Шлем', 'Шишак', 'Забрало'], chest: ['Панцирь', 'Кираса', 'Кольчуга'], gloves: ['Латные рукавицы', 'Наручи'], boots: ['Латные сапоги', 'Поножи'] },
-  mage: { t: 'ткань', a: .6, helm: ['Колпак', 'Капюшон', 'Тиара'], chest: ['Мантия', 'Роба', 'Балахон'], gloves: ['Тканевые перчатки', 'Обмотки'], boots: ['Туфли', 'Мягкие сапоги'] },
-  ranger: { t: 'кожа', a: .9, helm: ['Кожаный капюшон', 'Охотничья шапка'], chest: ['Кожаная куртка', 'Плащ следопыта'], gloves: ['Кожаные перчатки', 'Напальчники'], boots: ['Кожаные сапоги', 'Сапоги следопыта'] },
+  warrior: { t: 'латы', a: 2.4, helm: ['Шлем', 'Шишак', 'Забрало'], chest: ['Панцирь', 'Кираса', 'Кольчуга'], gloves: ['Латные рукавицы', 'Наручи'], boots: ['Латные сапоги', 'Поножи'] },
+  mage: { t: 'ткань', a: .5, helm: ['Колпак', 'Капюшон', 'Тиара'], chest: ['Мантия', 'Роба', 'Балахон'], gloves: ['Тканевые перчатки', 'Обмотки'], boots: ['Туфли', 'Мягкие сапоги'] },
+  ranger: { t: 'кожа', a: 1, helm: ['Кожаный капюшон', 'Охотничья шапка'], chest: ['Кожаная куртка', 'Плащ следопыта'], gloves: ['Кожаные перчатки', 'Напальчники'], boots: ['Кожаные сапоги', 'Сапоги следопыта'] },
 };
 // Чего на вещах класса не бывает и чем это заменяется у вещей, найденных до этого правила
 const SWAP = { warrior: { proj: 'melee' }, mage: { melee: 'area', aspd: 'cdr', phys: 'light', bleed: 'burn' }, ranger: { melee: 'proj' } };
@@ -88,7 +88,17 @@ export function itemScore(it, cls) {
   return (s + (it.pw ? 4 * g ** .5 : 0)) * u;
 }
 
-export const newHero = (name, cls) => ({ id: uid(), v: 1, name, cls, level: 1, xp: 0, gold: 0, depth: 1, talents: [], slots: [CLASSES[cls].skills[0], null, null, null], runes: {}, eq: { weapon: { id: uid(), slot: 'weapon', il: 1, rar: 0, up: 0, m: {}, w: 10, n: NAMES.weapon[WEAPON[cls]] } }, bag: [], kills: 0, sk: { [CLASSES[cls].skills[0]]: 1 }, pots: { hp: 3, mp: 3 }, arrows: QUIVER.max, attr: { str: 0, dex: 0, int: 0 } });
+export const newHero = (name, cls) => ({ id: uid(), v: 1, name, cls, level: 1, xp: 0, gold: 0, depth: 1, talents: [], slots: [CLASSES[cls].skills[0], null, null, null], runes: {}, eq: { weapon: { id: uid(), slot: 'weapon', il: 1, rar: 0, up: 0, m: {}, w: 10, n: NAMES.weapon[WEAPON[cls]], k: cls }, chest: { id: uid(), slot: 'chest', il: 1, rar: 0, up: 0, m: {}, a: Math.round(13 * GEAR[cls].a), n: GEAR[cls].chest[0], k: cls } }, bag: [], kills: 0, sk: { [CLASSES[cls].skills[0]]: 1 }, pots: { hp: [4, 0, 0], mp: [4, 0, 0] }, arrows: QUIVER.max, attr: { str: 0, dex: 0, int: 0 } });
+// ───── зелья: в запасе три размера, hp — здоровье, mp — мана
+export const potCount = (h, k) => h.pots[k].reduce((a, b) => a + b, 0);
+// Место есть, если запас не полон или можно выложить зелье поменьше
+const spare = (h, k, z) => h.pots[k].findIndex((n, i) => n > 0 && i < z);
+export const potRoom = (h, k, z) => potCount(h, k) < POTION.max || spare(h, k, z) >= 0;
+export function addPot(h, k, z) { if (!potRoom(h, k, z)) return false; if (potCount(h, k) >= POTION.max) h.pots[k][spare(h, k, z)]--; h.pots[k][z]++; return true; }
+// Пьём самое маленькое, которого хватит, иначе самое большое. Возвращает размер или -1
+export function drinkPot(h, k, miss) { const have = [0, 1, 2].filter((z) => h.pots[k][z] > 0); if (!have.length) return -1; const z = have.find((i) => POTION.sizes[i].heal >= miss) ?? have.at(-1); h.pots[k][z]--; return z; }
+export const potTop = (d) => POTION.sizes.findLastIndex((s) => d >= s.from);
+export function rollPot(d, r = Math.random) { const top = potTop(d); return { pot: r() < .55 ? 'hp' : 'mp', z: r() < .6 ? top : Math.floor(r() * (top + 1)) }; }
 export const attrPoints = (h) => (h.level - 1) * ATTR_PER_LEVEL - Object.values(h.attr).reduce((a, b) => a + b, 0);
 // Раздать свободные очки так, как советует класс
 export function autoAttr(h) { const a = CLASSES[h.cls].auto; for (let i = (h.level - 1) * ATTR_PER_LEVEL - attrPoints(h); attrPoints(h) > 0; i++) h.attr[a[i % a.length]]++; }
@@ -145,16 +155,16 @@ export function validHero(h) {
   const first = () => Object.fromEntries(cs.filter((s, i) => !i || SKILLS[s].lvl <= o.level).map((s) => [s, 1])); o.sk = {};
   if (h.sk && typeof h.sk === 'object') { for (const k of SKILL_IDS(o.cls)) { const v = num(h.sk[k] | 0, 0, SKILLS[k] ? RANK.max : RANK.mmax, 0); if (v) o.sk[k] = v; } } else o.sk = first();
   if (skillPts(o) < 0 || !o.sk[cs[0]]) o.sk = first(); o.slots = o.slots.map((s) => o.sk[s] ? s : null);
-  o.pots = { hp: num(h.pots?.hp | 0, 0, POTION.max, 3), mp: num(h.pots?.mp | 0, 0, POTION.max, 3) }; if (!h.pots) o.pots = { hp: 3, mp: 3 }; o.arrows = num(h.arrows, 0, QUIVER.max, QUIVER.max);
+  const pot = (a) => Array.isArray(a) ? [0, 1, 2].map((z) => num(a[z] | 0, 0, POTION.max, 0)) : [4, 0, 0]; o.pots = { hp: pot(h.pots?.hp), mp: pot(h.pots?.mp) }; o.arrows = num(h.arrows, 0, QUIVER.max, QUIVER.max);
   return o;
 }
 
-export const GROW = { dmg: .012, hp: 7, mana: MANA.level, armor: 2, regen: .06 }; // что даёт каждый уровень героя сам по себе
-const LEVEL_DMG = GROW.dmg;
+// Здоровье, мана и броня с уровнем сами не растут: только от характеристик, вещей, талантов и навыков
+export const HP_BASE = 53, LEVEL_DMG = .012;
 // Итоговые характеристики: их гость отправляет ведущему.
 export function derive(h) {
   const c = CLASSES[h.cls], t = Object.fromEntries(Object.keys(STATS).map((k) => [k, 0])), pw = {};
-  let w = 4, a = c.armor + h.level * 2;
+  let w = 4, a = c.armor;
   const add = (m, u = 1) => { for (const k in m) t[k] += m[k] * u; };
   add(NODES[START[h.cls]].m);
   for (const id of h.talents) { add(NODES[id].m); if (NODES[id].pw) pw[NODES[id].pw] = 1; }
@@ -163,8 +173,8 @@ export function derive(h) {
   if (pw.barrage) t.projN += 2; if (pw.overload) t.critm -= .25;
   const at = Object.fromEntries(Object.keys(ATTR).map((k) => [k, Math.round(c.attr[k] + h.attr[k] + t[k])])); a += at.dex * ATTR.dex.armor;
   const armor = (a + t.armorF) * (1 + t.armor) * (pw.juggernaut ? 2 : 1);
-  return { t, pw, at, w: w * (1 + (h.level - 1) * LEVEL_DMG), atk: 1 + at[c.main] * MAIN_DMG, aspd: at.dex * ATTR.dex.aspd, armor, maxHp: Math.round((56 + h.level * 7 + at.str * ATTR.str.hp + t.hpF) * (1 + t.hp) * (pw.glass ? .6 : 1)), regen: .5 + h.level * .06 + at.str * ATTR.str.regen + t.regen,
-    resMax: Math.round((MANA.base + h.level * MANA.level + at.int * ATTR.int.mana) * (1 + t.mana)), resRegen: (MANA.regen + at.int * ATTR.int.regen) * (1 + t.manaR), dodge: pw.juggernaut ? 0 : Math.min(.6, .03 + t.dodge), res: Math.min(.75, t.res),
+  return { t, pw, at, w: w * (1 + (h.level - 1) * LEVEL_DMG), atk: 1 + at[c.main] * MAIN_DMG, aspd: at.dex * ATTR.dex.aspd, armor, maxHp: Math.round((HP_BASE + at.str * ATTR.str.hp + t.hpF) * (1 + t.hp) * (pw.glass ? .6 : 1)), regen: .5 + at.str * ATTR.str.regen + t.regen,
+    resMax: Math.round((MANA.base + at.int * ATTR.int.mana) * (1 + t.mana)), resRegen: (MANA.regen + at.int * ATTR.int.regen) * (1 + t.manaR), dodge: pw.juggernaut ? 0 : Math.min(.6, .03 + t.dodge), res: Math.min(.75, t.res),
     crit: t.crit, critm: 1.5 + t.critm, speed: 185 * (1 + Math.min(.6, t.ms)), cdr: 1 + t.cdr + at.dex * ATTR.dex.cdr };
 }
 export const skillParams = (id, rune) => ({ ...SKILLS[id], ...(rune != null ? SKILLS[id].runes[rune]?.p : null) });

@@ -58,6 +58,6 @@ function eyra(s, e, p, d, ang, act) {
   return false;
 }
 export const STORY_BOSS = {
-  palach: { n: 'Могильный палач', art: 'palach', r: 30, sp: 98, hp: 42, dmg: 2, dt: 'phys', lvl: 1, act: palach },
-  eyra: { n: 'Эйра, Падшая охотница', art: 'eyra', r: 19, sp: 120, hp: 38, dmg: 1.8, dt: 'phys', lvl: 2, act: eyra },
+  palach: { n: 'Могильный палач', art: 'palach', r: 30, sp: 98, hp: 40, dmg: 1.75, dt: 'phys', lvl: 1, act: palach },
+  eyra: { n: 'Эйра, Падшая охотница', art: 'eyra', r: 19, sp: 120, hp: 34, dmg: 1.4, dt: 'phys', lvl: 2, act: eyra },
 };

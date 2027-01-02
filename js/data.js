@@ -3,8 +3,8 @@ export const APP = 7; // номер версии для игроков, совп
 export const VERSION = 4; // версия сетевого протокола: ведущий и гости должны совпадать
 export const MAX_LEVEL = 70;
 
-const P = (n) => (v) => `${v > 0 ? '+' : '−'}${+(Math.abs(v) * 100).toFixed(1)}% ${n}`;
-const F = (n) => (v) => `${v > 0 ? '+' : '−'}${+Math.abs(v).toFixed(1)} ${n}`;
+const P = (n) => (v) => `${v > 0 ? '+' : '−'}${String(+(Math.abs(v) * 100).toFixed(2)).replace('.', ',')}% ${n}`;
+const F = (n) => (v) => `${v > 0 ? '+' : '−'}${String(+Math.abs(v).toFixed(2)).replace('.', ',')} ${n}`;
 export const STATS = {
   str: F('к силе'), dex: F('к ловкости'), int: F('к интеллекту'),
   dmg: P('к урону'), phys: P('к физическому урону'), fire: P('к урону огнём'), cold: P('к урону холодом'), light: P('к урону молнией'),
@@ -109,12 +109,12 @@ export const SKILLS = Object.fromEntries([
     ['Охотничий азарт', 'Ещё и крит +20%', { buffs: [['aspd', .6, 8], ['projN', 2, 8], ['crit', .2, 8]] }], ['Ветер', 'Ещё и бег +35%', { buffs: [['aspd', .6, 8], ['projN', 2, 8], ['ms', .35, 8]] }], ['Для всей группы', 'Действует на союзников', { self: 0, r: 420 }]]),
 ]);
 // Характеристики как у героев Warcraft 3: что даёт одно очко. Главная для класса ещё и поднимает урон обычной атаки.
-export const ATTR = { str: { n: 'Сила', hp: 4, regen: .04 }, dex: { n: 'Ловкость', aspd: .005, armor: .5, cdr: .003 }, int: { n: 'Интеллект', mana: 2, regen: .05 } };
-export const MAIN_DMG = .02, ATTR_PER_LEVEL = 3;
+export const ATTR = { str: { n: 'Сила', hp: 5, regen: .06 }, dex: { n: 'Ловкость', aspd: .005, armor: .5, cdr: .003 }, int: { n: 'Интеллект', mana: 2, regen: .075 } };
+export const MAIN_DMG = .01, ATTR_PER_LEVEL = 3;
 // Мана как в Diablo 1–2: одна формула на всех, сама копится медленно, быстро — только зельем. Удары её не дают.
-export const MANA = { base: 39, level: 1, regen: .5, potion: .5 };
-// Зелья и стрелы не бесконечные: их находят и покупают. now — сразу, дальше поровну за sec секунд.
-export const POTION = { max: 5, hp: .5, now: .15, sec: 4, drop: { mob: .03, elite: .35, chest: .5, crate: .06, guard: 1, boss: 1 }, price: (d) => Math.round(40 * 1.07 ** (d - 1)) };
+export const MANA = { base: 40, regen: .5 };
+// Зелья и стрелы не бесконечные: их находят и покупают. Зелье возвращает долю heal: now от неё сразу, дальше поровну за sec секунд. from — с какой глубины встречается.
+export const POTION = { max: 8, now: .3, sec: 4, sizes: [{ n: 'Малое', heal: .15, cost: 14, from: 1 }, { n: 'Среднее', heal: .25, cost: 26, from: 4 }, { n: 'Большое', heal: .35, cost: 42, from: 8 }], drop: { mob: .05, elite: .5, chest: .6, crate: .08, guard: 1, boss: 1 }, price: (d, z) => Math.round(POTION.sizes[z].cost * 1.07 ** (d - 1)) };
 export const QUIVER = { max: 100, drop: .25, n: 10, price: (d, n) => Math.ceil(n * .25 * 1.07 ** (d - 1)) };
 // Ветки навыков как в Diablo 2: [название, [первый навык, второй], [id мастерства, название, что даёт один уровень]]
 export const BRANCHES = {
@@ -122,16 +122,16 @@ export const BRANCHES = {
   mage: [['Огонь', ['fireball', 'meteor'], ['mFire', 'Мастерство огня', { fire: .05, burn: .01 }]], ['Холод', ['nova', 'orb'], ['mCold', 'Мастерство холода', { cold: .05, chill: .03 }]], ['Молния', ['chain', 'tempest'], ['mLight', 'Мастерство молнии', { light: .05, shock: .01 }]]],
   ranger: [['Стрелы', ['multi', 'frost'], ['mBow', 'Мастерство лука', { proj: .035, crit: .003 }]], ['Охота', ['rain', 'trap'], ['mHunt', 'Мастерство охоты', { area: .05, bleed: .01 }]], ['Тень', ['glaive', 'focus'], ['mShade', 'Мастерство тени', { aspd: .015, dodge: .005 }]]],
 };
-export const RANK = { max: 20, mmax: 10, mlvl: 6, dmg: .13, cost: .09, syn: .04, buff: .06 }; // за уровень навыка: урон, цена, помощь соседу по ветке, сила усилений
+export const RANK = { max: 20, mmax: 10, mlvl: 6, dmg: .13, cost: .07, syn: .04, buff: .06 }; // за уровень навыка: урон, цена, помощь соседу по ветке, сила усилений
 export const RUNE_LEVELS = [2, 6, 11]; // через сколько уровней после умения открываются руны
 
 export const CLASSES = {
   warrior: { n: 'Воин', d: 'Ближний бой, много здоровья. Самый сильный удар.', color: '#d9583f', main: 'str', attr: { str: 20, dex: 10, int: 8 }, auto: ['str', 'dex', 'str', 'int', 'str', 'dex'], armor: 12, sector: 4, start: { melee: .1, leech: .015 },
-    basic: { n: 'Удар мечом', kind: 'cone', dt: 'phys', tags: ['melee'], mul: 1.36, r: 88, arc: 1.15, rate: 1.25, range: 80 }, skills: ['whirl', 'leap', 'rift', 'shout', 'axe', 'quake'] },
-  mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Кончилась мана — остаётся слабый удар посохом. Получает на 60% больше урона.', take: 1.6, color: '#5b8def', main: 'int', attr: { str: 10, dex: 10, int: 20 }, auto: ['int', 'str', 'int', 'int', 'dex', 'int'], armor: 1, sector: 0, start: { area: .1, manaR: .1 },
-    basic: { n: 'Удар посохом', kind: 'cone', dt: 'phys', tags: ['melee'], mul: .43, r: 84, arc: .9, rate: .95, range: 76 }, aim: 440, skills: ['fireball', 'nova', 'chain', 'orb', 'meteor', 'tempest'] },
+    basic: { n: 'Удар мечом', kind: 'cone', dt: 'phys', tags: ['melee'], mul: 1.58, r: 88, arc: 1.15, rate: 1.25, range: 80 }, skills: ['whirl', 'leap', 'rift', 'shout', 'axe', 'quake'] },
+  mage: { n: 'Маг', d: 'Огонь, лёд и молнии по толпам. Кончилась мана — остаётся слабый удар посохом. Получает на 25% больше урона.', take: 1.25, color: '#5b8def', main: 'int', attr: { str: 10, dex: 10, int: 20 }, auto: ['int', 'str', 'int', 'str', 'int', 'dex'], armor: 1, sector: 0, start: { area: .1, manaR: .1 },
+    basic: { n: 'Удар посохом', kind: 'cone', dt: 'phys', tags: ['melee'], mul: .5, r: 84, arc: .9, rate: .95, range: 76 }, aim: 440, skills: ['fireball', 'nova', 'chain', 'orb', 'meteor', 'tempest'] },
   ranger: { n: 'Охотница', d: 'Самые быстрые атаки, стрелы и ловушки. Бьёт издалека, получает на 60% больше урона.', take: 1.6, color: '#5fb562', main: 'dex', attr: { str: 13, dex: 20, int: 10 }, auto: ['dex', 'str', 'dex', 'int', 'dex', 'str'], armor: 0, sector: 2, start: { proj: .1, ms: .03 },
-    basic: { n: 'Выстрел', kind: 'proj', dt: 'phys', tags: ['proj'], mul: .55, speed: 640, life: .72, size: 6, n1: 1, spread: .12, look: 3, rate: 1.85, range: 420 }, skills: ['multi', 'rain', 'glaive', 'trap', 'frost', 'focus'] },
+    basic: { n: 'Выстрел', kind: 'proj', dt: 'phys', tags: ['proj'], mul: .64, speed: 640, life: .72, size: 6, n1: 1, spread: .12, look: 3, rate: 1.85, range: 420 }, skills: ['multi', 'rain', 'glaive', 'trap', 'frost', 'focus'] },
 };
 
 // ai: walk — ближний бой, shoot — стрелок, bomb — взрыв, slam — удар по площади, sham — шаман
@@ -174,6 +174,6 @@ export const SMITH_EVERY = 5; // кузнец стоит рядом с торг�
 export const hasSmith = (d) => d % SMITH_EVERY === 0;
 export const isBossDepth = (d) => d % 5 === 0;
 export const mobHp = (d) => 24 * 1.165 ** (d - 1) * Math.min(1.5, .95 + d * .06);
-export const mobDmg = (d) => 8 * 1.105 ** (d - 1) * Math.min(1.6, .79 + d * .08);
+export const mobDmg = (d) => 7.2 * 1.105 ** (d - 1) * Math.min(1.6, .79 + d * .08);
 export const mobXp = (d) => 5 * d ** 1.3;
 export const xpNeed = (l) => Math.round(60 * l ** 1.95);

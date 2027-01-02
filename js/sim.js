@@ -1,5 +1,5 @@
 // Симуляция боя. Работает только у ведущего (и в одиночной игре); гости получают снимки.
-import { CLASSES, ENEMIES, BOSSES, MANA, POTION, QUIVER, ELITE, biomeOf, BIOMES, isBossDepth, mobHp, mobDmg } from './data.js';
+import { CLASSES, ENEMIES, BOSSES, POTION, QUIVER, ELITE, biomeOf, BIOMES, isBossDepth, mobHp, mobDmg } from './data.js';
 import { skillAt } from './hero.js';
 import { levelOf } from './story.js';
 import { STORY_BOSS, foeZone } from './bosses.js';
@@ -79,11 +79,11 @@ export class Sim {
     const p = this.players.get(id); if (!p || p.down || p.dashCd > 0) return; p.dashCd = 1.8; p.inv = Math.max(p.inv, .32); if (p.s.pw.phantom) p.phantom = this.t + 2.2;
     if (p.s.pw.firedash) for (let i = 0; i < 5; i++) this.later(i * .05, () => this.ground(p, p.x, p.y, 42, 2.5, 'fire', .35));
   }
-  potion(id) {
-    const p = this.players.get(id); if (!p || p.down || p.sipH > this.t) return; const all = p.s.pw.twinpotion;
-    for (const q of all ? this.players.values() : [p]) if (!q.down) { q.sipH = this.t + POTION.sec; q.hp = Math.min(q.s.maxHp, q.hp + q.s.maxHp * POTION.now); this.fx.push(['heal', R(q.x), R(q.y)]); if (all) this.buff(q, 'pot', 'dmg', .3, 5); }
+  potion(id, z = 0) {
+    const p = this.players.get(id); if (!p || p.down || p.sipH > this.t) return; const all = p.s.pw.twinpotion, heal = POTION.sizes[z]?.heal || .15;
+    for (const q of all ? this.players.values() : [p]) if (!q.down) { q.sipH = this.t + POTION.sec; q.healH = heal; q.hp = Math.min(q.s.maxHp, q.hp + q.s.maxHp * heal * POTION.now); this.fx.push(['heal', R(q.x), R(q.y)]); if (all) this.buff(q, 'pot', 'dmg', .3, 5); }
   }
-  manaPotion(id) { const p = this.players.get(id); if (!p || p.down || p.sipM > this.t) return; p.sipM = this.t + POTION.sec; p.res = Math.min(p.s.resMax, p.res + p.s.resMax * POTION.now); this.fx.push(['up', R(p.x), R(p.y)]); }
+  manaPotion(id, z = 0) { const p = this.players.get(id); if (!p || p.down || p.sipM > this.t) return; p.sipM = this.t + POTION.sec; p.healM = POTION.sizes[z]?.heal || .15; p.res = Math.min(p.s.resMax, p.res + p.s.resMax * p.healM * POTION.now); this.fx.push(['up', R(p.x), R(p.y)]); }
   arrows(id, n) { const p = this.players.get(id); if (p) p.arr = Math.min(QUIVER.max, p.arr + Math.max(0, n | 0)); }
   cast(id, slot) {
     const p = this.players.get(id), sk = p && p.slots[slot]; if (!sk || p.down || p.leap > 0) return;
@@ -244,7 +244,7 @@ export class Sim {
     if (p.down) { const h = alive.some((q) => dist(p, q) < 72); p.rev = Math.max(0, p.rev + (h ? dt : -dt * .5)); if (p.rev >= 2.5) { p.down = false; p.hp = p.s.maxHp * .4; p.inv = 2; p.rev = 0; this.fx.push(['up', R(p.x), R(p.y)]); } return; }
     p.led = alive.some((q) => q.s.pw.leader && dist(p, q) < 420);
     p.hp = Math.min(p.s.maxHp, p.hp + (p.s.regen + (p.led ? p.s.maxHp * .01 : 0)) * dt); p.res = Math.min(p.s.resMax, p.res + p.s.resRegen * dt);
-    if (p.sipH > this.t) p.hp = Math.min(p.s.maxHp, p.hp + p.s.maxHp * (POTION.hp - POTION.now) / POTION.sec * dt); if (p.sipM > this.t) p.res = Math.min(p.s.resMax, p.res + p.s.resMax * (MANA.potion - POTION.now) / POTION.sec * dt);
+    if (p.sipH > this.t) p.hp = Math.min(p.s.maxHp, p.hp + p.s.maxHp * p.healH * (1 - POTION.now) / POTION.sec * dt); if (p.sipM > this.t) p.res = Math.min(p.s.resMax, p.res + p.s.resMax * p.healM * (1 - POTION.now) / POTION.sec * dt);
     if ((p.atkT -= dt) <= 0 && p.atk && !(p.leap > 0) && !p.auras.some((u) => u.a.kind === 'spin')) { const b = CLASSES[p.cls].basic; p.atkT = 1 / (b.rate * Math.max(.3, 1 + p.s.aspd + p.t.aspd)); this.strike(p); }
     this.passives(p);
     p.auras = p.auras.filter((u) => {

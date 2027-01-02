@@ -79,8 +79,8 @@ test('сила даёт здоровье, ловкость — скорость 
   }
   const [w, m, r] = ['warrior', 'mage', 'ranger'].map((c) => H.sheetAttack(H.newHero('Т', c))); assert.ok(w.hit > r.hit && r.hit > m.hit); assert.ok(r.rate > w.rate && w.rate > m.rate); assert.equal(H.derive(H.newHero('Т', 'mage')).critm, 1.5); assert.deepEqual([1, 4, 5, 7, 10].map(hasSmith), [false, false, true, false, true]);
 });
-test('удары не дают ману, посох бьёт вблизи, зелье возвращает половину запаса', () => {
-  for (const c in CLASSES) { const s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(H.newHero('Т', c))), e = s.spawn('zombie', p.x + 50, p.y, { awake: true }); e.hp = e.mh = 1e6; p.ax = e.x; p.ay = e.y; p.res = 0; s.strike(p); if (c === 'mage') { assert.ok(e.hp < 1e6); assert.equal(s.projs.size, 0); } for (const q of s.projs.values()) s.hit(e, q.a); assert.ok(e.hp < 1e6); assert.equal(p.res, 0); p.s.resRegen = 0; p.atk = false; s.manaPotion('a'); run(s, 1); s.manaPotion('a'); run(s, 4); assert.ok(Math.abs(p.res - p.s.resMax / 2) < p.s.resMax * .02, `${p.res} ${p.s.resMax}`); }
+test('удары не дают ману, посох бьёт вблизи, малое зелье возвращает 15% запаса', () => {
+  for (const c in CLASSES) { const s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(H.newHero('Т', c))), e = s.spawn('zombie', p.x + 50, p.y, { awake: true }); e.hp = e.mh = 1e6; p.ax = e.x; p.ay = e.y; p.res = 0; s.strike(p); if (c === 'mage') { assert.ok(e.hp < 1e6); assert.equal(s.projs.size, 0); } for (const q of s.projs.values()) s.hit(e, q.a); assert.ok(e.hp < 1e6); assert.equal(p.res, 0); p.s.resRegen = 0; p.atk = false; s.manaPotion('a'); run(s, 1); s.manaPotion('a'); run(s, 4); assert.ok(Math.abs(p.res - p.s.resMax * .15) < p.s.resMax * .02, `${p.res} ${p.s.resMax}`); }
 });
 // ───── первый акт
 import { LEVELS, TALES } from '../js/story.js';
@@ -129,7 +129,7 @@ test('навыки: очко за уровень, урон и цена раст�
 });
 test('старый герой: навыки и зелья появляются, чужие прибавки на вещах заменяются один раз', () => {
   const h = H.newHero('Т', 'ranger'); h.level = 9; h.slots = ['multi', 'rain', 'glaive', 'trap']; delete h.sk; delete h.pots; delete h.arrows; h.eq.weapon = { id: 'a', slot: 'weapon', il: 3, rar: 1, up: 0, w: 12, n: 'Лук ночи', m: { melee: .1, proj: .1 } }; h.bag = [{ id: 'b', slot: 'helm', il: 3, rar: 1, up: 0, a: 9, n: 'Венец охоты', m: { crit: .02 } }];
-  const v = H.validHero(JSON.parse(JSON.stringify(h))); assert.deepEqual(v.sk, { multi: 1, rain: 1, glaive: 1, trap: 1 }); assert.equal(H.skillPts(v), 5); assert.deepEqual(v.slots, h.slots); assert.deepEqual(v.pots, { hp: 3, mp: 3 }); assert.equal(v.arrows, QUIVER.max); assert.deepEqual(v.eq.weapon.m, { proj: .2 }); assert.ok(H.GEAR.ranger.helm.some((n) => v.bag[0].n === `${n} охоты`), v.bag[0].n); assert.deepEqual(H.validHero(JSON.parse(JSON.stringify(v))), v);
+  const v = H.validHero(JSON.parse(JSON.stringify(h))); assert.deepEqual(v.sk, { multi: 1, rain: 1, glaive: 1, trap: 1 }); assert.equal(H.skillPts(v), 5); assert.deepEqual(v.slots, h.slots); assert.deepEqual(v.pots, { hp: [4, 0, 0], mp: [4, 0, 0] }); assert.equal(v.arrows, QUIVER.max); assert.deepEqual(v.eq.weapon.m, { proj: .2 }); assert.ok(H.GEAR.ranger.helm.some((n) => v.bag[0].n === `${n} охоты`), v.bag[0].n); assert.deepEqual(H.validHero(JSON.parse(JSON.stringify(v))), v);
 });
 test('вещи своего класса: лук без ближнего боя, у мага ткань', () => {
   for (let i = 0; i < 3000; i++) { const r = H.rollItem(5, 2, 'ranger'), m = H.rollItem(5, 2, 'mage'), w = H.rollItem(5, 2, 'warrior'); assert.ok(!r.m.melee && !m.m.melee && !m.m.aspd && !w.m.proj); if (m.slot === 'helm') assert.ok(H.GEAR.mage.helm.some((n) => m.n.startsWith(n))); }
@@ -140,4 +140,12 @@ test('стрелы кончаются: дальше бой ножом, нахо�
 test('подсказки есть у всех показателей, версия сайта и игры совпадает', () => {
   for (const k in STATS) assert.ok(STAT_HELP[k] && STAT_NAME[k], k); for (const c in CLASSES) { const h = H.newHero('Т', c); for (const k of ['hit', 'rate', 'crit', 'critm', 'hp', 'armor', 'mana', 'dodge', 'regen', 'manaR', 'res', 'dot', 'aoe', 'cdr', 'ms', 'leech', 'mf', 'd_dmg', 'd_fire', ...Object.keys(STATS).map((x) => 's:' + x)]) { const x = helpFor(h, k); assert.ok(x.t && x.d && x.rows.length, k); assert.ok(!/undefined|NaN/.test(JSON.stringify(x)), k); } }
   const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'); assert.ok(sw.includes(`'bezdna-${APP}'`)); assert.ok(POTION.max > 0);
+});
+test('зелья трёх размеров: пьём подходящее, большое вытесняет маленькое', () => {
+  const h = H.newHero('Т', 'mage'); h.pots.hp = [2, 1, 1]; assert.equal(H.drinkPot(h, 'hp', .1), 0); assert.equal(H.drinkPot(h, 'hp', .2), 1); assert.equal(H.drinkPot(h, 'hp', .9), 2); assert.deepEqual(h.pots.hp, [1, 0, 0]); assert.equal(H.drinkPot(h, 'hp', .9), 0); assert.equal(H.drinkPot(h, 'hp', .9), -1);
+  h.pots.mp = [POTION.max, 0, 0]; assert.equal(H.addPot(h, 'mp', 0), false); assert.ok(H.addPot(h, 'mp', 2)); assert.deepEqual(h.pots.mp, [POTION.max - 1, 0, 1]); for (let i = 0; i < 300; i++) assert.equal(H.rollPot(3).z, 0); assert.deepEqual([1, 4, 8, 20].map(H.potTop), [0, 1, 2, 2]);
+});
+test('уровень сам не даёт здоровья и маны, главная характеристика даёт 1%, латы намного прочнее', () => {
+  for (const c in CLASSES) { const h = H.newHero('Т', c), a = H.derive(h); h.level = 20; const b = H.derive(h); assert.equal(a.maxHp, b.maxHp); assert.equal(a.resMax, b.resMax); assert.equal(a.armor, b.armor); h.attr[CLASSES[c].main]++; assert.ok(Math.abs(H.derive(h).atk - b.atk - .01) < 1e-9); }
+  const ar = (c) => { let s = 0; for (let i = 0; i < 300; i++) s += H.rollItem(5, 1, c, Math.random, 'chest').a; return s; }; assert.ok(ar('warrior') > ar('ranger') * 2 && ar('ranger') > ar('mage') * 1.7);
 });

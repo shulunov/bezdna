@@ -2,14 +2,14 @@
 export const ACTS = { 1: 'Пробуждение мёртвых' };
 // sky: погода и свет; kinds: кто водится и как часто; goal.k: ambush — засада в конце, altars — разрушить алтари, boss — победить босса
 export const LEVELS = {
-  1: { act: 1, dmg: 1.45, n: 'Заброшенное кладбище', where: 'поверхность', open: 1, sky: { fog: 1, dark: .66 }, kinds: { zombie: 9, rotter: 2, crawler: 4 }, bury: .6,
+  1: { act: 1, dmg: 1.15, n: 'Заброшенное кладбище', where: 'поверхность', open: 1, sky: { fog: 1, dark: .66 }, kinds: { zombie: 9, rotter: 2, crawler: 4 }, bury: .6,
     goal: { k: 'ambush', t: 'Найдите пропавший отряд у дальних ворот', waves: [['zombie', 'zombie', 'zombie', 'zombie', 'crawler', 'crawler', 'crawler'], ['rotter', 'rotter', 'zombie', 'zombie', 'zombie', 'crawler', 'crawler']] }, tale: 'guards' },
-  2: { act: 1, dmg: 1.55, n: 'Аллея мёртвых', where: 'поверхность', open: 1, sky: { rain: 1, flash: 1, dark: .68 }, kinds: { zombie: 6, skel: 6, archer: 4, infected: 3 }, bury: .35,
+  2: { act: 1, dmg: 1.25, n: 'Аллея мёртвых', where: 'поверхность', open: 1, sky: { rain: 1, flash: 1, dark: .68 }, kinds: { zombie: 6, skel: 6, archer: 4, infected: 3 }, bury: .35,
     goal: { k: 'ambush', t: 'Идите по следам лучницы', ghost: 'eyra', waves: [['zombie', 'zombie', 'skel', 'skel', 'infected', 'archer'], ['skel', 'skel', 'skel', 'archer', 'archer', 'infected', 'rotter']] }, tale: 'archer' },
-  3: { act: 1, dmg: 1.5, n: 'Могила палача', where: 'поверхность', open: 1, sky: { rain: 1, flash: 1, dark: .7 }, kinds: { zombie: 6, crawler: 5, skel: 4, infected: 3, rotter: 2 }, bury: .5, goal: { k: 'boss', t: 'Победите Могильного палача' }, boss: 'palach' },
-  4: { act: 1, dmg: 1.3, n: 'Осквернённая часовня', where: 'поверхность', plan: 'chapel', sky: { flash: 1, dark: .8 }, kinds: { zombie: 6, shield: 2.5, priest: 1.6, reaper: 2, archer: 2.5 }, bury: 0,
+  3: { act: 1, dmg: 1.25, n: 'Могила палача', where: 'поверхность', open: 1, sky: { rain: 1, flash: 1, dark: .7 }, kinds: { zombie: 6, crawler: 5, skel: 4, infected: 3, rotter: 2 }, bury: .5, goal: { k: 'boss', t: 'Победите Могильного палача' }, boss: 'palach' },
+  4: { act: 1, dmg: 1.15, n: 'Осквернённая часовня', where: 'поверхность', plan: 'chapel', sky: { flash: 1, dark: .8 }, kinds: { zombie: 6, shield: 2.5, priest: 1.6, reaper: 2, archer: 2.5 }, bury: 0,
     goal: { k: 'altars', t: 'Разрушьте алтари', done: 'Выйдите через задние двери', waves: [['zombie', 'zombie', 'zombie', 'crawler', 'crawler', 'skel'], ['shield', 'priest', 'zombie', 'zombie', 'skel'], ['reaper', 'reaper', 'shield', 'priest', 'archer']] } },
-  5: { act: 1, dmg: 1.15, n: 'Проклятый погост', where: 'поверхность', open: 1, plan: 'yard', sky: { rain: 1, flash: 1, dark: .66, tint: 'rgba(120,10,20,.16)' }, kinds: { zombie: 7, skel: 6, rotter: 2, archer: 2 }, bury: .5, goal: { k: 'boss', t: 'Победите Эйру и откройте мавзолей' }, boss: 'eyra' },
+  5: { act: 1, dmg: 1.05, n: 'Проклятый погост', where: 'поверхность', open: 1, plan: 'yard', sky: { rain: 1, flash: 1, dark: .66, tint: 'rgba(120,10,20,.16)' }, kinds: { zombie: 7, skel: 6, rotter: 2, archer: 2 }, bury: .5, goal: { k: 'boss', t: 'Победите Эйру и откройте мавзолей' }, boss: 'eyra' },
 };
 export const levelOf = (d) => LEVELS[d] || null;
 // Реплики и записки: [кто говорит, текст]. Пустое имя — рассказчик.
