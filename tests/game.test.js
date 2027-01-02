@@ -145,7 +145,7 @@ test('зелья трёх размеров: пьём подходящее, бо�
   const h = H.newHero('Т', 'mage'); h.pots.hp = [2, 1, 1]; assert.equal(H.drinkPot(h, 'hp', .1), 0); assert.equal(H.drinkPot(h, 'hp', .2), 1); assert.equal(H.drinkPot(h, 'hp', .9), 2); assert.deepEqual(h.pots.hp, [1, 0, 0]); assert.equal(H.drinkPot(h, 'hp', .9), 0); assert.equal(H.drinkPot(h, 'hp', .9), -1);
   h.pots.mp = [POTION.max, 0, 0]; assert.equal(H.addPot(h, 'mp', 0), false); assert.ok(H.addPot(h, 'mp', 2)); assert.deepEqual(h.pots.mp, [POTION.max - 1, 0, 1]); for (let i = 0; i < 300; i++) assert.equal(H.rollPot(3).z, 0); assert.deepEqual([1, 4, 8, 20].map(H.potTop), [0, 1, 2, 2]);
 });
-test('уровень сам не даёт здоровья и маны, главная характеристика даёт 1%, латы намного прочнее', () => {
-  for (const c in CLASSES) { const h = H.newHero('Т', c), a = H.derive(h); h.level = 20; const b = H.derive(h); assert.equal(a.maxHp, b.maxHp); assert.equal(a.resMax, b.resMax); assert.equal(a.armor, b.armor); h.attr[CLASSES[c].main]++; assert.ok(Math.abs(H.derive(h).atk - b.atk - .01) < 1e-9); }
+test('уровень сам не даёт урона, здоровья и маны, главная характеристика даёт 1%, латы намного прочнее', () => {
+  for (const c in CLASSES) { const h = H.newHero('Т', c), a = H.derive(h); h.level = 20; const b = H.derive(h); assert.equal(a.maxHp, b.maxHp); assert.equal(a.resMax, b.resMax); assert.equal(a.armor, b.armor); assert.equal(a.w, b.w); h.attr[CLASSES[c].main]++; assert.ok(Math.abs(H.derive(h).atk - b.atk - .01) < 1e-9); }
   const ar = (c) => { let s = 0; for (let i = 0; i < 300; i++) s += H.rollItem(5, 1, c, Math.random, 'chest').a; return s; }; assert.ok(ar('warrior') > ar('ranger') * 2 && ar('ranger') > ar('mage') * 1.7);
 });

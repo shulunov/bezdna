@@ -74,10 +74,12 @@ function tickView(dt) {
   for (const q of v.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt; } for (const f of v.floats) { f.y -= 42 * dt; f.l -= dt; }
   v.parts = v.parts.filter((q) => q.l > 0); v.floats = v.floats.filter((q) => q.l > 0); v.fx = v.fx.filter((q) => v.t < q.t0 + q.dur); for (const l of ['zones', 'teles', 'lines', 'auras']) v[l] = v[l].filter((q) => q.end > v.t);
   // Добыча: золото и вещи притягиваются
-  v.drops = v.drops.filter((q) => { q.l += dt; const d = Math.hypot(q.x - me.x, q.y - me.y); if (q.l > .45 && d < 85 && !(p?.f & 1)) { if (!room(q)) { if (!q.full && q.item) toast('Сумка полна'); q.full = true; return true; } const s = 420 * dt / (d || 1); q.x += (me.x - q.x) * Math.min(1, s); q.y += (me.y - q.y) * Math.min(1, s); if (d < 20) return !take(q); } return true; });
+  v.drops = v.drops.filter((q) => { q.l += dt; const d = Math.hypot(q.x - me.x, q.y - me.y); q.dim = unwanted(q); if (q.l > .45 && d < 85 && !(p?.f & 1)) { if (q.dim) { if (junkHint !== depth) { junkHint = depth; toast('Бледные вещи не подбираем: так выбрано на вкладке «Вещи»'); } return true; } if (!room(q)) { if (!q.full && q.item) toast('Сумка полна'); q.full = true; return true; } const s = 420 * dt / (d || 1); q.x += (me.x - q.x) * Math.min(1, s); q.y += (me.y - q.y) * Math.min(1, s); if (d < 20) return !take(q); } return true; });
 }
 
 // ───── герой: добыча, опыт, сохранение
+let junkHint = 0;
+const unwanted = (q) => !!q.item && q.item.rar < opts.junk; // выбрано не подбирать: лежит бледная и к герою не тянется
 const room = (q) => q.pot ? potRoom(hero, q.pot, q.z) : q.arr ? hero.arrows <= QUIVER.max - 1 : q.gold || hero.bag.length < BAG; // есть ли куда положить
 function giveArrows(n) { hero.arrows = Math.min(QUIVER.max, hero.arrows + n); dirty = true; if (sim) sim.arrows(myId, n); else guest?.send({ k: 'arr', n }); }
 const levelUp = (up) => { toast(`Уровень ${hero.level}`, 1); toast(`Очки: характеристик ${up * 3}, талантов ${up}, навыков ${up}`); };
@@ -85,7 +87,7 @@ function take(q, quiet) {
   if (q.gold) { hero.gold += q.gold; dirty = true; if (!quiet) { sound('gold'); view.text(me.x, me.y - 30, `+${short(q.gold)}`, '#ffd24a', 13); } return true; }
   if (q.pot) { if (!addPot(hero, q.pot, q.z)) return false; dirty = true; if (!quiet) { sound('wear'); view.text(me.x, me.y - 30, `${POTION.sizes[q.z].n.toLowerCase()} зелье ${q.pot === 'hp' ? 'здоровья' : 'маны'}`, q.pot === 'hp' ? '#ff8a75' : '#8db4ff', 13); } return true; }
   if (q.arr) { if (hero.arrows > QUIVER.max - 1) return false; giveArrows(q.arr); if (!quiet) { sound('wear'); view.text(me.x, me.y - 30, `+${q.arr} стрел`, '#d8c39a', 13); } return true; }
-  const it = q.item; if (it.rar < opts.junk) return true; // такие вещи не подбираем, они просто исчезают
+  const it = q.item; if (unwanted(q)) return false;
   if (hero.bag.length >= BAG) { return false; }
   hero.bag.push(it); dirty = true; if (!quiet) { if (it.rar > 1) { sound('rare'); toast(`<span style="color:${RARITY[it.rar].c}">${esc(it.n)}</span>`); } else sound('wear'); } if (isOpen()) refresh(); return true;
 }

@@ -173,7 +173,7 @@ export const biomeOf = (depth) => depth === 4 ? CHAPEL : depth <= 5 ? GRAVE : BI
 export const SMITH_EVERY = 5; // кузнец стоит рядом с торговцем на каждой пятой глубине
 export const hasSmith = (d) => d % SMITH_EVERY === 0;
 export const isBossDepth = (d) => d % 5 === 0;
-export const mobHp = (d) => 24 * 1.165 ** (d - 1) * Math.min(1.5, .95 + d * .06);
+export const mobHp = (d) => 24 * 1.155 ** (d - 1) * Math.min(1.5, .95 + d * .06);
 export const mobDmg = (d) => 7.2 * 1.105 ** (d - 1) * Math.min(1.6, .79 + d * .08);
 export const mobXp = (d) => 5 * d ** 1.3;
 export const xpNeed = (l) => Math.round(60 * l ** 1.95);

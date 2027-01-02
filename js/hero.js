@@ -159,8 +159,8 @@ export function validHero(h) {
   return o;
 }
 
-// Здоровье, мана и броня с уровнем сами не растут: только от характеристик, вещей, талантов и навыков
-export const HP_BASE = 53, LEVEL_DMG = .012;
+// Урон, здоровье, мана и броня с уровнем сами не растут: только от характеристик, вещей, талантов и навыков
+export const HP_BASE = 53;
 // Итоговые характеристики: их гость отправляет ведущему.
 export function derive(h) {
   const c = CLASSES[h.cls], t = Object.fromEntries(Object.keys(STATS).map((k) => [k, 0])), pw = {};
@@ -173,7 +173,7 @@ export function derive(h) {
   if (pw.barrage) t.projN += 2; if (pw.overload) t.critm -= .25;
   const at = Object.fromEntries(Object.keys(ATTR).map((k) => [k, Math.round(c.attr[k] + h.attr[k] + t[k])])); a += at.dex * ATTR.dex.armor;
   const armor = (a + t.armorF) * (1 + t.armor) * (pw.juggernaut ? 2 : 1);
-  return { t, pw, at, w: w * (1 + (h.level - 1) * LEVEL_DMG), atk: 1 + at[c.main] * MAIN_DMG, aspd: at.dex * ATTR.dex.aspd, armor, maxHp: Math.round((HP_BASE + at.str * ATTR.str.hp + t.hpF) * (1 + t.hp) * (pw.glass ? .6 : 1)), regen: .5 + at.str * ATTR.str.regen + t.regen,
+  return { t, pw, at, w, atk: 1 + at[c.main] * MAIN_DMG, aspd: at.dex * ATTR.dex.aspd, armor, maxHp: Math.round((HP_BASE + at.str * ATTR.str.hp + t.hpF) * (1 + t.hp) * (pw.glass ? .6 : 1)), regen: .5 + at.str * ATTR.str.regen + t.regen,
     resMax: Math.round((MANA.base + at.int * ATTR.int.mana) * (1 + t.mana)), resRegen: (MANA.regen + at.int * ATTR.int.regen) * (1 + t.manaR), dodge: pw.juggernaut ? 0 : Math.min(.6, .03 + t.dodge), res: Math.min(.75, t.res),
     crit: t.crit, critm: 1.5 + t.critm, speed: 185 * (1 + Math.min(.6, t.ms)), cdr: 1 + t.cdr + at.dex * ATTR.dex.cdr };
 }

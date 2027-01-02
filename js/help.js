@@ -1,7 +1,7 @@
 // Подсказки: что значит каждый показатель, от чего он зависит и из чего сложился у этого героя.
 import { CLASSES, STATS, ATTR, MAIN_DMG, MANA } from './data.js';
 import { NODES, START } from './tree.js';
-import { MASTERY, LEVEL_DMG, HP_BASE, SLOTS, derive, sheetAttack, upMul } from './hero.js';
+import { MASTERY, HP_BASE, SLOTS, derive, sheetAttack, upMul } from './hero.js';
 
 const n1 = (v) => String(+v.toFixed(2)).replace('.', ','), n2 = (v) => String(+v.toFixed(2)).replace('.', ','), pc = (v) => `${n1(v * 100)}%`;
 export const STAT_NAME = { str: 'Сила', dex: 'Ловкость', int: 'Интеллект', dmg: 'Весь урон', phys: 'Физический урон', fire: 'Урон огнём', cold: 'Урон холодом', light: 'Урон молнией', melee: 'Урон ближнего боя', proj: 'Урон снарядов', area: 'Урон по области', dot: 'Урон горения и кровотечения',
@@ -31,7 +31,7 @@ export function helpFor(h, key) {
   return COMBO[key]({ h, s, c, b, m, at, gear });
 }
 const COMBO = {
-  hit: ({ h, s, c, b, m, at, gear }) => ({ t: 'Урон удара', d: `Один удар обычной атакой без крита. Оружие умножается на главную характеристику (у вас это ${m.n.toLowerCase()}), уровень и прибавки. Каждое очко характеристики даёт +${n1(MAIN_DMG * 100)}%.`, rows: [...gear('w'), [at(c.main)[0], `+${pc(s.at[c.main] * MAIN_DMG)}`], [`Уровень ${h.level}`, `+${pc((h.level - 1) * LEVEL_DMG)}`], [b.n, `×${n2(b.mul)}`], ...list(h, 'dmg', b.dt, ...b.tags), ['Итого', n1(sheetAttack(h).hit)]] }),
+  hit: ({ h, s, c, b, m, at, gear }) => ({ t: 'Урон удара', d: `Один удар обычной атакой без крита. Оружие умножается на главную характеристику (у вас это ${m.n.toLowerCase()}) и прибавки. Каждое очко характеристики даёт +${n1(MAIN_DMG * 100)}%.`, rows: [...gear('w'), [at(c.main)[0], `+${pc(s.at[c.main] * MAIN_DMG)}`], [b.n, `×${n2(b.mul)}`], ...list(h, 'dmg', b.dt, ...b.tags), ['Итого', n1(sheetAttack(h).hit)]] }),
   rate: ({ h, s, b }) => ({ t: 'Атак в секунду', d: `Сколько раз в секунду герой бьёт сам. Одно очко ловкости даёт +${n1(ATTR.dex.aspd * 100)}%.`, rows: [[b.n, n2(b.rate)], [`Ловкость ${s.at.dex}`, `+${pc(s.aspd)}`], ...list(h, 'aspd'), ['Итого', n2(sheetAttack(h).rate)]] }),
   crit: ({ h, s }) => ({ t: 'Шанс крита', d: STAT_HELP.crit + ' Даётся только вещами, талантами и мастерством.', rows: [...list(h, 'crit'), ['Итого', pc(s.crit)]] }),
   critm: ({ h, s }) => ({ t: 'Урон крита', d: STAT_HELP.critm, rows: [['Основа', '150%'], ...list(h, 'critm'), ['Итого', pc(s.critm)]] }),
