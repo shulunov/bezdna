@@ -1,7 +1,7 @@
 // Связывает всё: экраны, управление, игровой цикл, кооператив.
-import { CLASSES, SKILLS, ENEMIES, mobXp, xpNeed, MAX_LEVEL, isBossDepth, hasSmith, biomeOf, VERSION } from './data.js';
+import { CLASSES, SKILLS, ENEMIES, mobXp, xpNeed, MAX_LEVEL, isBossDepth, hasSmith, biomeOf, VERSION, APP, POTION, QUIVER } from './data.js';
 import { initTap } from './tap.js';
-import { newHero, validHero, derive, addXp, points, attrPoints, skillCost, rollDrops, KILLS_PER_POTION, BAG, RARITY, skillOpen } from './hero.js';
+import { newHero, validHero, derive, addXp, points, attrPoints, skillPts, skillAt, rollDrops, BAG, RARITY, skillOpen } from './hero.js';
 import { makeMap, move, sees } from './map.js';
 import { Sim } from './sim.js';
 import { ACTS, TALES, levelOf } from './story.js';
@@ -61,7 +61,7 @@ function playFx(list) {
     } }
 }
 function applySnap(s, direct) {
-  const v = view, seen = new Set(); v.props = s.pr; v.traps = s.tr; v.portal = s.po; v.boss = s.b; v.goal = s.q; v.me = s.me; v.left = s.left;
+  const v = view, seen = new Set(); if (s.me?.arr != null && s.me.arr !== hero.arrows) { hero.arrows = s.me.arr; dirty = true; } v.props = s.pr; v.traps = s.tr; v.portal = s.po; v.boss = s.b; v.goal = s.q; v.me = s.me; v.left = s.left;
   const put = (map, id, x, y) => { seen.add(id); let o = map.get(id); if (!o) map.set(id, o = { id, x, y, tx: x, ty: y, mv: 0 }); if (Math.hypot(x - o.tx, y - o.ty) > (direct ? .3 : 1)) o.mv = v.t + .15; o.tx = x; o.ty = y; if (direct || Math.hypot(x - o.x, y - o.y) > 260) { o.x = x; o.y = y; } return o; };
   for (const [id, x, y, ax, ay, hp, mh, rs, rm, f, rev, level] of s.p) { const o = put(v.players, id, x, y), i = roster.get(id); Object.assign(o, { ax, ay, hp, mh, rs, rm, f, rev, level, cls: i?.cls || hero.cls, name: i?.name || '' }); }
   for (const id of v.players.keys()) if (!seen.has(id)) v.players.delete(id); seen.clear();
@@ -74,49 +74,57 @@ function tickView(dt) {
   for (const q of v.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.l -= dt; } for (const f of v.floats) { f.y -= 42 * dt; f.l -= dt; }
   v.parts = v.parts.filter((q) => q.l > 0); v.floats = v.floats.filter((q) => q.l > 0); v.fx = v.fx.filter((q) => v.t < q.t0 + q.dur); for (const l of ['zones', 'teles', 'lines', 'auras']) v[l] = v[l].filter((q) => q.end > v.t);
   // Добыча: золото и вещи притягиваются
-  v.drops = v.drops.filter((q) => { q.l += dt; const d = Math.hypot(q.x - me.x, q.y - me.y); if (q.l > .45 && d < 85 && !(p?.f & 1)) { if (q.skip || q.full && d > 30) return true; const s = 420 * dt / (d || 1); q.x += (me.x - q.x) * Math.min(1, s); q.y += (me.y - q.y) * Math.min(1, s); if (d < 20) return !take(q); } return true; });
+  v.drops = v.drops.filter((q) => { q.l += dt; const d = Math.hypot(q.x - me.x, q.y - me.y); if (q.l > .45 && d < 85 && !(p?.f & 1)) { if (!room(q)) { if (!q.full && q.item) toast('Сумка полна'); q.full = true; return true; } const s = 420 * dt / (d || 1); q.x += (me.x - q.x) * Math.min(1, s); q.y += (me.y - q.y) * Math.min(1, s); if (d < 20) return !take(q); } return true; });
 }
 
 // ───── герой: добыча, опыт, сохранение
+const room = (q) => q.pot ? hero.pots[q.pot] < POTION.max : q.arr ? hero.arrows <= QUIVER.max - 1 : q.gold || hero.bag.length < BAG; // есть ли куда положить
+function giveArrows(n) { hero.arrows = Math.min(QUIVER.max, hero.arrows + n); dirty = true; if (sim) sim.arrows(myId, n); else guest?.send({ k: 'arr', n }); }
+const levelUp = (up) => { toast(`Уровень ${hero.level}`, 1); toast(`Очки: характеристик ${up * 3}, талантов ${up}, навыков ${up}`); };
 function take(q, quiet) {
   if (q.gold) { hero.gold += q.gold; dirty = true; if (!quiet) { sound('gold'); view.text(me.x, me.y - 30, `+${short(q.gold)}`, '#ffd24a', 13); } return true; }
-  const it = q.item; if (it.rar < opts.junk) { q.skip = true; return false; } // такие вещи не подбираем
-  if (hero.bag.length >= BAG) { if (!q.full) { q.full = true; if (!quiet) toast('Сумка полна'); } return false; }
+  if (q.pot) { if (hero.pots[q.pot] >= POTION.max) return false; hero.pots[q.pot]++; dirty = true; if (!quiet) { sound('wear'); view.text(me.x, me.y - 30, q.pot === 'hp' ? 'зелье здоровья' : 'зелье маны', q.pot === 'hp' ? '#ff8a75' : '#8db4ff', 13); } return true; }
+  if (q.arr) { if (hero.arrows > QUIVER.max - 1) return false; giveArrows(q.arr); if (!quiet) { sound('wear'); view.text(me.x, me.y - 30, `+${q.arr} стрел`, '#d8c39a', 13); } return true; }
+  const it = q.item; if (it.rar < opts.junk) return true; // такие вещи не подбираем, они просто исчезают
+  if (hero.bag.length >= BAG) { return false; }
   hero.bag.push(it); dirty = true; if (!quiet) { if (it.rar > 1) { sound('rare'); toast(`<span style="color:${RARITY[it.rar].c}">${esc(it.n)}</span>`); } else sound('wear'); } if (isOpen()) refresh(); return true;
 }
 function loot(x, y, d, kind) {
   const rich = kind !== 'mob', put = (o) => { const a = Math.random() * 6.28, r = 14 + Math.random() * 34, p = { x, y }; move(R.map, p, Math.cos(a) * r, Math.sin(a) * r, 8); view.drops.push({ ...p, l: 0, ...o }); };
   for (const item of rollDrops(kind, d, stats.t.mf, hero.cls)) put({ item });
+  for (let n = kind === 'boss' ? 2 : 1; n--;) if (Math.random() < POTION.drop[kind]) put({ pot: Math.random() < .55 ? 'hp' : 'mp' });
+  if (hero.cls === 'ranger' && (rich || Math.random() < QUIVER.drop)) put({ arr: rich ? 20 : QUIVER.n });
   if (rich || Math.random() < .25) put({ gold: Math.round((2 + Math.random() * 4) * 1.07 ** d * ({ mob: 1, elite: 3, chest: 4, guard: 6, boss: 12 }[kind]) * (1 + stats.t.gold)) });
 }
 function onEvent(e) {
   switch (e.k) {
-    case 'kill': { hero.kills++; if ((potions < 3 || manaPots < 3) && ++charge >= (e.b ? 1 : KILLS_PER_POTION)) { charge = 0; morePotions(); } const up = addXp(hero, mobXp(e.d) * ENEMIES[e.t].xp * (e.b ? (e.b > 1 ? 30 : 14) : e.el ? 5 : 1) * (1 + stats.t.xp)); dirty = true;
-      loot(e.x, e.y, e.d, e.b > 1 ? 'boss' : e.b ? 'guard' : e.el ? 'elite' : 'mob'); if (up) { toast(`Уровень ${hero.level}`, 1); const sk = CLASSES[hero.cls].skills.find((s) => SKILLS[s].lvl <= hero.level && SKILLS[s].lvl > hero.level - up); if (sk) toast(`Новое умение: ${SKILLS[sk].n}`); view.burst(me.x, me.y, '#ffe08a', 40, 200); sound('level'); changed(); }
+    case 'kill': { hero.kills++; const up = addXp(hero, mobXp(e.d) * ENEMIES[e.t].xp * (e.b ? (e.b > 1 ? 30 : 14) : e.el ? 5 : 1) * (1 + stats.t.xp)); dirty = true;
+      loot(e.x, e.y, e.d, e.b > 1 ? 'boss' : e.b ? 'guard' : e.el ? 'elite' : 'mob'); if (up) { levelUp(up); view.burst(me.x, me.y, '#ffe08a', 40, 200); sound('level'); changed(); }
       if (e.b) { hero.depth = Math.max(hero.depth, e.d + 1); save(); toast(levelOf(e.d) ? 'Путь открыт. Войдите в портал' : 'Страж повержен. Войдите в портал', 1); } break; }
     case 'clear': { // уровень без босса: награда как за стража
-      const up = addXp(hero, mobXp(e.d) * 14 * (1 + stats.t.xp)); loot(e.x, e.y, e.d, 'guard'); hero.depth = Math.max(hero.depth, e.d + 1); save(); toast('Путь открыт. Войдите в портал', 1); if (up) { toast(`Уровень ${hero.level}`, 1); sound('level'); changed(); } break; }
-    case 'crate': { view.burst(e.x, e.y, '#8a5a2e', 12, 90); sound('hit'); const x = Math.random(), put = (o) => view.drops.push({ x: e.x, y: e.y, l: 0, ...o }); if (x < .35) put({ gold: Math.round((2 + Math.random() * 4) * 1.07 ** e.d) }); else if (x < .43) { if (potions < 3 || manaPots < 3) { morePotions(); toast('Нашли зелья'); } } else if (x < .45) { const item = rollDrops('chest', e.d, stats.t.mf, hero.cls)[0]; if (item) put({ item }); } break; }
+      const up = addXp(hero, mobXp(e.d) * 14 * (1 + stats.t.xp)); loot(e.x, e.y, e.d, 'guard'); hero.depth = Math.max(hero.depth, e.d + 1); save(); toast('Путь открыт. Войдите в портал', 1); if (up) { levelUp(up); sound('level'); changed(); } break; }
+    case 'crate': { view.burst(e.x, e.y, '#8a5a2e', 12, 90); sound('hit'); const x = Math.random(), put = (o) => view.drops.push({ x: e.x, y: e.y, l: 0, ...o }); if (x < .35) put({ gold: Math.round((2 + Math.random() * 4) * 1.07 ** e.d) }); else if (x < .35 + POTION.drop.crate) put({ pot: Math.random() < .5 ? 'hp' : 'mp' }); else if (x < .45) { const item = rollDrops('chest', e.d, stats.t.mf, hero.cls)[0]; if (item) put({ item }); } break; }
+    case 'quiver': if (hero.cls === 'ranger') { const a = Math.random() * 6.28, p = { x: e.x, y: e.y }; move(R.map, p, Math.cos(a) * 90, Math.sin(a) * 90, 8); view.drops.push({ ...p, l: 0, arr: 15 }); } break;
     case 'tale': tell(e.id); break;
-    case 'chest': loot(e.x, e.y, e.d, 'chest'); morePotions(); sound('rare'); break;
+    case 'chest': loot(e.x, e.y, e.d, 'chest'); sound('rare'); break;
     case 'leap': me.leap = { x0: me.x, y0: me.y, x: e.x, y: e.y, t: 0, d: e.t }; sound('dash'); break;
-    case 'warp': me.x = e.x; me.y = e.y; me.leap = me.dash = null; potions = manaPots = 3; break;
+    case 'warp': me.x = e.x; me.y = e.y; me.leap = me.dash = null; hero.pots.hp ||= 1; hero.pots.mp ||= 1; break;
     case 'down': if (e.id === myId) { hero.gold = Math.floor(hero.gold * .95); dirty = true; toast(roster.size > 1 ? 'Вы ранены. Друг может вас поднять' : 'Вы погибли', 1); } else toast(`${esc(e.n)}: нужна помощь`); break;
     case 'say': toast(esc(e.t)); break;
   }
 }
-const info = () => ({ name: hero.name, cls: hero.cls, level: hero.level, s: stats, slots: hero.slots, runes: hero.runes });
+const info = () => ({ name: hero.name, cls: hero.cls, level: hero.level, s: stats, slots: hero.slots, runes: hero.runes, sk: hero.sk, ...(hero.cls === 'ranger' && { arr: hero.arrows }) });
 function changed() { stats = derive(hero); save(); if (playing) { if (sim) sim.setInfo(myId, info()); else guest?.send({ k: 'info', info: info() }); drawSkills(); } if (isOpen()) refresh(); badges(); }
-const badges = () => { const at = attrPoints(hero), h = $('#bHero em'); h.hidden = at <= 0; h.textContent = at; const n = points(hero); const e = $('#bTree em'); e.hidden = n <= 0; e.textContent = n; const open = CLASSES[hero.cls].skills.filter((s) => skillOpen(hero, s) && !hero.slots.includes(s)).length, sEl = $('#bSkills em'); sEl.hidden = !(open && hero.slots.includes(null)); sEl.textContent = open; };
+const badges = () => { const at = attrPoints(hero), h = $('#bHero em'); h.hidden = at <= 0; h.textContent = at; const n = points(hero); const e = $('#bTree em'); e.hidden = n <= 0; e.textContent = n; const k = skillPts(hero), sEl = $('#bSkills em'); sEl.hidden = k <= 0; sEl.textContent = k; };
 function toast(html, big) { const p = document.createElement('p'); p.innerHTML = html; if (big) p.className = 'big'; $('#toasts').append(p); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); setTimeout(() => p.remove(), 3200); }
-initUI({ get hero() { return hero; }, opts, saveOpts, changed, sound, get shop() { return atShop(); }, get smith() { return atSmith(); }, closed() { if (!playing && $('#solo')) camp(); } });
+initUI({ get hero() { return hero; }, opts, saveOpts, changed, sound, giveArrows, get depth() { return playing ? R.map.depth : hero.depth; }, get shop() { return atShop(); }, get smith() { return atSmith(); }, closed() { if (!playing && $('#solo')) camp(); } });
 
 // ───── управление
-const me = { x: 0, y: 0, ax: 1, ay: 0, moving: false, dash: null, leap: null, dashCd: 0, fx: 1, fy: 0 }; let potions = 3, manaPots = 3, charge = 0;
+const me = { x: 0, y: 0, ax: 1, ay: 0, moving: false, dash: null, leap: null, dashCd: 0, fx: 1, fy: 0 }; let sipH = 0, sipM = 0; // до какого времени действует выпитое
 const keys = new Set(), mouse = { x: 0, y: 0, down: false, used: false }, stick = { id: null, x: 0, y: 0 };
 const typing = (e) => /INPUT|TEXTAREA/.test(e.target.tagName);
 addEventListener('keydown', (e) => {
-  if (typing(e) || !playing) return; if (e.code === 'Escape') { if (isOpen()) closePanel(); else pauseMenu(); return; } if (e.repeat || e.metaKey || e.ctrlKey) return; const pn = { KeyI: 'items', KeyC: 'hero', KeyT: 'tree', KeyK: 'skills' }[e.code]; if (pn && !screen.innerHTML) { openPanel(pn); return; }
+  if (typing(e) || !playing) return; if (e.code === 'Escape') { if (isOpen()) closePanel(); else pauseMenu(); return; } if (e.repeat || e.metaKey || e.ctrlKey) return; const pn = { KeyI: 'items', KeyC: 'hero', KeyT: 'tree', KeyK: 'skills' }[e.code]; if (e.code === 'KeyM' || e.code === 'Tab') { e.preventDefault(); bigMap(); return; } if (pn && !screen.innerHTML) { openPanel(pn); return; }
   if (isOpen() || screen.innerHTML) return; keys.add(e.code); const n = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code); if (n >= 0) cast(n); if (e.code === 'Space') { e.preventDefault(); dash(); } if (e.code === 'KeyQ') potion(); if (e.code === 'KeyE') manaPotion();
 });
 addEventListener('keyup', (e) => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); mouse.down = false; });
@@ -128,20 +136,22 @@ for (const t of ['gesturestart', 'dblclick']) document.addEventListener(t, (e) =
 document.addEventListener('touchmove', (e) => { if (playing && !e.target.closest('#panel,#screen')) e.preventDefault(); }, { passive: false });
 initTap();
 $('#bItems').onclick = () => openPanel('items'); $('#bHero').onclick = () => openPanel('hero'); $('#bTree').onclick = () => openPanel('tree'); $('#bSkills').onclick = () => openPanel('skills'); $('#bMenu').onclick = () => pauseMenu();
+const bigMap = (on = $('#map').hidden) => { $('#map').hidden = !on; if (on) R.bigmap($('#map canvas'), view, { x: me.x, y: me.y, id: myId }); };
+$('#mini').onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); bigMap(true); }; $('#map').onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); bigMap(false); };
 const placeStick = () => { $('#stick').style.left = '95px'; $('#stick').style.top = innerHeight - 115 + 'px'; }; placeStick(); addEventListener('resize', placeStick);
 
 const downed = () => view.players.get(myId)?.f & 1;
 const act = (m, f) => { if (sim) f(); else guest?.send(m); };
 function cast(n) { if (!playing || downed() || !hero.slots[n]) return; const [ax, ay] = aim(true); me.ax = ax; me.ay = ay; act({ k: 'c', s: n, x: me.x, y: me.y, ax, ay }, () => { sim.input(myId, { x: me.x, y: me.y, ax, ay }); sim.cast(myId, n); }); }
-function potion() { const p = view.players.get(myId); if (!playing || !potions || !p || p.f & 1 || p.hp >= p.mh) return; potions--; act({ k: 'pot' }, () => sim.potion(myId)); }
-function manaPotion() { const p = view.players.get(myId); if (!playing || !manaPots || !p || p.f & 1 || p.rs >= p.rm) return; manaPots--; act({ k: 'mpot' }, () => sim.manaPotion(myId)); }
-const morePotions = () => { potions = Math.min(3, potions + 1); manaPots = Math.min(3, manaPots + 1); };
+function potion() { const p = view.players.get(myId); if (!playing || !p || p.f & 1 || p.hp >= p.mh || sipH > view.t) return; if (!hero.pots.hp) { toast('Красных зелий нет. Их продаёт торговец'); return; } hero.pots.hp--; dirty = true; sipH = view.t + POTION.sec; act({ k: 'pot' }, () => sim.potion(myId)); }
+function manaPotion() { const p = view.players.get(myId); if (!playing || !p || p.f & 1 || p.rs >= p.rm || sipM > view.t) return; if (!hero.pots.mp) { toast('Синих зелий нет. Их продаёт торговец'); return; } hero.pots.mp--; dirty = true; sipM = view.t + POTION.sec; act({ k: 'mpot' }, () => sim.manaPotion(myId)); }
 function dash() { if (!playing || me.dashCd > 0 || downed() || me.leap) return; const [x, y] = dir(); const l = Math.hypot(x, y); if (l) { me.fx = x / l; me.fy = y / l; } me.dashCd = 1.8; me.dash = { t: .17, x: me.fx * 980, y: me.fy * 980 }; sound('dash'); act({ k: 'dash' }, () => sim.dash(myId)); }
 function dir() { let x = stick.x, y = stick.y; if (keys.has('KeyD') || keys.has('ArrowRight')) x++; if (keys.has('KeyA') || keys.has('ArrowLeft')) x--; if (keys.has('KeyS') || keys.has('ArrowDown')) y++; if (keys.has('KeyW') || keys.has('ArrowUp')) y--; const l = Math.hypot(x, y); return l > 1 ? [x / l, y / l] : [x, y]; }
 const cursor = () => [mouse.x / R.z + (R.cam?.x0 || 0), mouse.y / R.z + (R.cam?.y0 || 0)];
 let foe = null, foeD = 0;
 function aim(skill) { if (mouse.used && (skill || mouse.down)) return cursor(); if (foe) return [foe.x, foe.y]; return [me.x + me.fx * 200, me.y + me.fy * 200]; }
 // aim — как далеко целятся умения, если обычная атака ближняя
+const reach = () => hero.cls === 'ranger' && hero.arrows < 1 ? 76 : CLASSES[hero.cls].basic.range; // без стрел — ножом вблизи
 function findFoe() { foe = null; const c = CLASSES[hero.cls]; let b = c.aim || c.basic.range + 60; for (const e of view.enemies.values()) { if (e.f & 256) continue; const d = Math.hypot(e.x - me.x, e.y - me.y) - 14 * e.size; if (d < b && sees(R.map, me.x, me.y, e.x, e.y)) { foeD = b = d; foe = e; } } }
 // Торговля доступна в лагере и в начальной комнате глубины
 const atShop = () => { if (!playing) return true; const o = R.map.rooms[0], x = me.x / 48, y = me.y / 48; return x >= o.x && x <= o.x + o.w && y >= o.y && y <= o.y + o.h; };
@@ -165,10 +175,11 @@ function actCard(d) { const l = levelOf(d), e = $('#act'); e.hidden = !l; if (!l
 const roster = new Map(); // id → {name, cls}
 function enter(depth, seed, e, start) {
   epoch = e; for (const q of view.drops) take(q, true); const map = makeMap(seed, depth); R.setMap(map); Object.assign(view, { zones: [], teles: [], lines: [], traps: [], drops: [], fx: [], parts: [], floats: [], auras: [], props: '', portal: null, boss: null }); for (const m of [view.players, view.enemies, view.projs]) m.clear();
-  [me.x, me.y] = start || map.start; me.leap = me.dash = null; potions = manaPots = 3; charge = 0; playing = true; screen.innerHTML = ''; hud.hidden = false; $('#depth').textContent = `Глубина ${depth}`; actCard(depth); lines = []; nextLine(true); if (levelOf(depth)) tell('in' + depth); else toast(`Глубина ${depth}: ${biomeOf(depth).n}${isBossDepth(depth) ? '. Здесь ждёт владыка' : ''}`, 1); if (hasSmith(depth)) toast('Рядом с торговцем работает кузнец'); drawSkills(); badges(); save(); return map;
+  [me.x, me.y] = start || map.start; me.leap = me.dash = null; sipH = sipM = 0; bigMap(false); playing = true; screen.innerHTML = ''; hud.hidden = false; $('#depth').textContent = `Глубина ${depth}`; actCard(depth); lines = []; nextLine(true); if (levelOf(depth)) tell('in' + depth); else toast(`Глубина ${depth}: ${biomeOf(depth).n}${isBossDepth(depth) ? '. Здесь ждёт владыка' : ''}`, 1); if (hasSmith(depth)) toast('Рядом с торговцем работает кузнец'); drawSkills(); badges(); save(); return map;
 }
 function hostLevel(depth) {
-  const seed = Math.floor(Math.random() * 2 ** 31), map = enter(depth, seed, epoch + 1); sim = new Sim(map); roster.set(myId, { name: hero.name, cls: hero.cls }); const p = sim.addPlayer(myId, info()); me.x = p.x; me.y = p.y;
+  const seed = Math.floor(Math.random() * 2 ** 31), map = enter(depth, seed, epoch + 1); if (sim) for (const [id, g] of guests) { const p = sim.players.get(id); if (p && g.info && g.info.arr != null) g.info = { ...g.info, arr: p.arr }; } // стрелы гостей переходят на новую глубину
+  sim = new Sim(map); roster.set(myId, { name: hero.name, cls: hero.cls }); const p = sim.addPlayer(myId, info()); me.x = p.x; me.y = p.y;
   for (const [id, g] of guests) if (g.info) addGuest(id, g); shareRoster();
 }
 const guests = new Map(); // у ведущего: id → {info}
@@ -187,7 +198,7 @@ function step(dt) {
     if (guests.size && (sendT -= dt) <= 0) { sendT = .05; for (const [id, g] of guests) if (g.e === epoch) host.send(id, { s: sim.snap(id), fx: fxQ, e: epoch }, true); fxQ = []; }
   } else if (guest) { while (acc >= FPS) { acc -= FPS; moveMe(FPS); tickView(FPS); } findFoe(); if ((sendT -= dt) <= 0) { sendT = .045; guest.send({ ...myInput(), e: epoch }, true); } }
 }
-function myInput() { const auto = opts.auto && foe && foeD < CLASSES[hero.cls].basic.range + 60 && !isOpen(), on = mouse.down || auto; const [ax, ay] = aim(false); if (on) { me.ax = ax; me.ay = ay; } else if (mouse.used) [me.ax, me.ay] = cursor(); else { me.ax = me.x + me.fx * 100; me.ay = me.y + me.fy * 100; } return { x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, ax: Math.round(me.ax), ay: Math.round(me.ay), atk: !!on }; }
+function myInput() { const auto = opts.auto && foe && foeD < reach() + 60 && !isOpen(), on = mouse.down || auto; const [ax, ay] = aim(false); if (on) { me.ax = ax; me.ay = ay; } else if (mouse.used) [me.ax, me.ay] = cursor(); else { me.ax = me.x + me.fx * 100; me.ay = me.y + me.fy * 100; } return { x: Math.round(me.x * 10) / 10, y: Math.round(me.y * 10) / 10, ax: Math.round(me.ax), ay: Math.round(me.ay), atk: !!on }; }
 function applyEvents(ev) { for (const [to, e] of ev) { if (!to || to === myId) onEvent(e); if (host) { if (!to) host.all({ k: 'ev', e, n: epoch }); else if (to !== myId) host.send(to, { k: 'ev', e, n: epoch }); } } }
 const raf = (t) => { requestAnimationFrame(raf); if (!document.hidden) frame(t); }; requestAnimationFrame(raf);
 // Свёрнутая вкладка ведущего продолжает считать бой для друзей: таймер в отдельном потоке браузер не усыпляет.
@@ -203,22 +214,23 @@ function drawSkills() {
 function drawHud() {
   const p = view.players.get(myId); if (!p) return; const m = view.me, b = $('#skills').children;
   const gl = (q, v, mx) => { const e = $(q); e.children[0].style.height = `${clamp(v / mx, 0, 1) * 100}%`; e.children[1].textContent = short(v); }; gl('.globe.hp', p.hp, p.mh); gl('.globe.rs', p.rs, p.rm); $('#xp i').style.width = `${hero.level >= MAX_LEVEL ? 100 : hero.xp / xpNeed(hero.level) * 100}%`;
-  hero.slots.forEach((s, i) => { if (!s || !b[i]) return; const sk = SKILLS[s], cd = m?.cd[i] || 0, rn = hero.runes[s] != null && sk.runes[hero.runes[s]].p.cd || sk.cd; b[i].children[1].style.setProperty('--k', clamp(cd / (rn / (m?.cdr || 1)), 0, 1)); b[i].children[2].textContent = cd > .9 ? Math.ceil(cd) : ''; b[i].classList.toggle('poor', !stats.pw.bloodcast && p.rs < skillCost(sk.cost, hero.level)); });
-  if (b[4]) b[4].children[1].style.setProperty('--k', clamp(me.dashCd / 1.8, 0, 1)); if (b[5]) { b[5].children[2].textContent = potions; b[5].classList.toggle('poor', !potions); } if (b[6]) { b[6].children[2].textContent = manaPots; b[6].classList.toggle('poor', !manaPots); }
+  hero.slots.forEach((s, i) => { if (!s || !b[i]) return; const sk = skillAt(hero, s), cd = m?.cd[i] || 0, rn = sk.cd; b[i].children[1].style.setProperty('--k', clamp(cd / (rn / (m?.cdr || 1)), 0, 1)); b[i].children[2].textContent = cd > .9 ? Math.ceil(cd) : ''; b[i].classList.toggle('poor', !stats.pw.bloodcast && p.rs < sk.cost || sk.ar > hero.arrows); });
+  if (b[4]) b[4].children[1].style.setProperty('--k', clamp(me.dashCd / 1.8, 0, 1)); if (b[5]) { b[5].children[2].textContent = hero.pots.hp; b[5].children[1].style.setProperty('--k', clamp((sipH - view.t) / POTION.sec, 0, 1)); b[5].classList.toggle('poor', !hero.pots.hp); } if (b[6]) { b[6].children[2].textContent = hero.pots.mp; b[6].children[1].style.setProperty('--k', clamp((sipM - view.t) / POTION.sec, 0, 1)); b[6].classList.toggle('poor', !hero.pots.mp); }
   const mates = [...view.players.values()].filter((q) => isTouch || q.id !== myId).sort((a, q) => (q.id === myId) - (a.id === myId)); $('#party').innerHTML = mates.map((q) => `<div class="mate" ><b>${esc(q.name)}, ${q.level}${q.f & 1 ? ' (ранен)' : ''}</b><div><i style="width:${q.hp / q.mh * 100}%"></i></div><div><i class="r" style="width:${q.rs / q.rm * 100}%"></i></div></div>`).join('');
+  const am = $('#ammo'); am.hidden = hero.cls !== 'ranger'; if (!am.hidden) { am.textContent = hero.arrows < 1 ? 'Стрел нет: бой ножом' : `Стрелы ${hero.arrows} из ${QUIVER.max}`; am.classList.toggle('low', hero.arrows < 20); } if (!$('#map').hidden) bigMap(true);
   const go = $('#goal'), gt = view.boss ? '' : view.goal || ''; if (go.textContent !== gt) go.textContent = gt;
   const bo = $('#boss'); bo.hidden = !view.boss; if (view.boss) { bo.children[0].textContent = view.boss[0]; $('#boss i').style.width = view.boss[1] * 100 + '%'; }
 }
 
 // ───── кооператив
-const cleanInfo = (i) => { if (!i || !CLASSES[i.cls] || !i.s?.t || !(i.s.maxHp > 0)) return null; i.name = String(i.name).slice(0, 14); i.level |= 0; i.s.pw ||= {}; i.runes ||= {}; i.slots = (Array.isArray(i.slots) ? i.slots : []).slice(0, 4).map((s) => CLASSES[i.cls].skills.includes(s) ? s : null); return i; };
+const cleanInfo = (i) => { if (!i || !CLASSES[i.cls] || !i.s?.t || !(i.s.maxHp > 0)) return null; i.name = String(i.name).slice(0, 14); i.level |= 0; i.s.pw ||= {}; i.runes ||= {}; i.sk = Object.fromEntries(Object.entries(i.sk || {}).filter(([, v]) => v > 0 && v <= 20)); if (i.arr != null) i.arr = clamp(i.arr | 0, 0, QUIVER.max); i.slots = (Array.isArray(i.slots) ? i.slots : []).slice(0, 4).map((s) => CLASSES[i.cls].skills.includes(s) ? s : null); return i; };
 async function openRoom() {
   host = new Host({
     join: () => {}, leave: (id) => { const g = guests.get(id); guests.delete(id); roster.delete(id); sim?.removePlayer(id); if (g?.info) toast(`${esc(g.info.name)} отключается`); shareRoster(); lobby(); },
     msg: (id, m, fast) => {
       const g = guests.get(id); if (fast) { if (g && sim && m.e === epoch) sim.input(id, m); return; }
       if (m.k === 'hi' || m.k === 'info') { const i = cleanInfo(m.info); if (!i) return; if (m.k === 'hi') { const n = { info: i }; guests.set(id, n); roster.set(id, { name: i.name, cls: i.cls }); toast(`${esc(i.name)} в группе. Враги стали сильнее`); if (sim) addGuest(id, n); else host.send(id, { k: 'wait' }); shareRoster(); lobby(); } else if (g) { g.info = i; sim?.setInfo(id, i); } return; }
-      if (!g || !sim) return; if (m.k === 'c') { sim.input(id, { ...m, atk: sim.players.get(id)?.atk }); sim.cast(id, m.s); } if (m.k === 'dash') sim.dash(id); if (m.k === 'pot') sim.potion(id); if (m.k === 'mpot') sim.manaPotion(id);
+      if (!g || !sim) return; if (m.k === 'c') { sim.input(id, { ...m, atk: sim.players.get(id)?.atk }); sim.cast(id, m.s); } if (m.k === 'dash') sim.dash(id); if (m.k === 'pot') sim.potion(id); if (m.k === 'mpot') sim.manaPotion(id); if (m.k === 'arr') sim.arrows(id, m.n);
     } });
   try { await host.start(); } catch { host = null; throw new Error('Не удалось создать комнату, проверьте интернет'); }
 }
@@ -230,14 +242,14 @@ async function joinRoom(code) {
     }, close: () => leave('Связь с ведущим потеряна') });
   await g.join(code); guest = g; myId = g.id; g.send({ k: 'hi', info: info() }); waiting();
 }
-function leave(msg) { lines = []; nextLine(true); for (const q of view.drops) take(q, true); view.drops = []; playing = false; sim = null; closePanel(); hud.hidden = true; host?.stop(); guest?.stop(); host = guest = null; guests.clear(); roster.clear(); myId = 'H'; epoch = 0; save(); camp(msg); }
+function leave(msg) { lines = []; nextLine(true); for (const q of view.drops) take(q, true); view.drops = []; playing = false; sim = null; closePanel(); hud.hidden = true; host?.stop(); guest?.stop(); host = guest = null; guests.clear(); roster.clear(); myId = 'H'; epoch = 0; save(); if (fresh && !msg) location.reload(); else camp(msg); }
 
 // ───── экраны
 const show = (html) => { screen.innerHTML = `<div class="card">${html}</div>`; screen.scrollTop = 0; }, on = (q, f) => { const e = screen.querySelector(q); if (e) e.onclick = f; };
 const pic = (cls) => { const c = sprite(cls), o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d').drawImage(c, 0, 0); return o; };
 const drawPics = () => screen.querySelectorAll('[data-pic]').forEach((e) => e.replaceWith(pic(e.dataset.pic)));
 function title() {
-  hero = null; show(`<h1>Бездна</h1>${heroes.map((h, i) => `<button class="hero" data-h="${i}"><i data-pic="${h.cls}"></i><span><b>${esc(h.name)}</b><small>${CLASSES[h.cls].n}, уровень ${h.level}, глубина ${h.depth}</small></span><span>Играть</span></button>`).join('')}<div class="row"><button id="new" class="${heroes.length ? '' : 'main'}">Новый герой</button><button id="imp">Перенести героя сюда</button></div>`); drawPics();
+  hero = null; show(`<h1>Бездна</h1>${heroes.map((h, i) => `<button class="hero" data-h="${i}"><i data-pic="${h.cls}"></i><span><b>${esc(h.name)}</b><small>${CLASSES[h.cls].n}, уровень ${h.level}, глубина ${h.depth}</small></span><span>Играть</span></button>`).join('')}<div class="row"><button id="new" class="${heroes.length ? '' : 'main'}">Новый герой</button><button id="imp">Перенести героя сюда</button></div><p style="text-align:center;font-size:13px">Версия ${APP}</p>`); drawPics();
   screen.querySelectorAll('[data-h]').forEach((b) => b.onclick = () => { hero = heroes[b.dataset.h]; stats = derive(hero); camp(); }); on('#new', create); on('#imp', importHero);
 }
 function create() {
@@ -249,7 +261,7 @@ function importHero() { show(`<h2>Перенести героя</h2><p>На др
   on('#ok', () => { let h = null; try { h = validHero(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob($('#tx').value.trim()), (c) => c.charCodeAt(0))))); } catch { /* ниже скажем об ошибке */ } if (!h) { screen.querySelector('.err').textContent = 'Текст не подходит. Скопируйте его целиком'; return; } const i = heroes.findIndex((x) => x.id === h.id); if (i >= 0) { if (h.level < heroes[i].level) { screen.querySelector('.err').textContent = 'Здесь этот герой уже более высокого уровня'; return; } heroes[i] = h; } else heroes.push(h); save(); title(); }); }
 
 function camp(msg) {
-  depth = hero.depth; const p = points(hero); show(`<h2>${esc(hero.name)}, ${CLASSES[hero.cls].n.toLowerCase()} ${hero.level} уровня</h2>${msg ? `<p class="err">${esc(msg)}</p>` : ''}<div class="row"><button id="i">Вещи</button><button id="h">Герой${attrPoints(hero) > 0 ? ` (${attrPoints(hero)})` : ''}</button><button id="t">Таланты${p > 0 ? ` (${p})` : ''}</button><button id="s">Умения</button></div>
+  depth = hero.depth; const p = points(hero); show(`<h2>${esc(hero.name)}, ${CLASSES[hero.cls].n.toLowerCase()} ${hero.level} уровня</h2>${msg ? `<p class="err">${esc(msg)}</p>` : ''}<div class="row"><button id="i">Вещи</button><button id="h">Герой${attrPoints(hero) > 0 ? ` (${attrPoints(hero)})` : ''}</button><button id="t">Таланты${p > 0 ? ` (${p})` : ''}</button><button id="s">Навыки${skillPts(hero) > 0 ? ` (${skillPts(hero)})` : ""}</button></div>
   <div class="row"><button id="dm" aria-label="Глубина меньше">−</button><b style="text-align:center" id="dn"></b><button id="dp" aria-label="Глубина больше">+</button></div><button id="solo" class="main">Играть одному</button><button id="host">Создать комнату для друзей</button><div class="row" style="flex-wrap:nowrap"><input id="code" maxlength="5" placeholder="Код комнаты" autocapitalize="characters" autocomplete="off" aria-label="Код комнаты"><button id="join" style="flex:0 0 auto">Войти</button></div><p class="err" id="err"></p>
   <div class="row"><button id="back">К героям</button><button id="exp">Скопировать героя</button><button id="del">Удалить</button></div>`);
   const dn = () => { $('#dn').textContent = `Глубина ${depth}: ${levelOf(depth)?.n || biomeOf(depth).n}`; $('#dm').disabled = depth <= 1; $('#dp').disabled = depth >= hero.depth; }; dn(); on('#dm', () => { depth--; dn(); }); on('#dp', () => { depth++; dn(); }); on('#i', () => openPanel('items')); on('#h', () => openPanel('hero')); on('#t', () => openPanel('tree')); on('#s', () => openPanel('skills'));
@@ -267,11 +279,16 @@ function lobby(first) {
 function waiting() { if (playing) return; show(`<h2>Вы в комнате</h2>${people()}<p>Ждём, пока ведущий начнёт.</p><button id="no">Выйти</button>`); drawPics(); on('#no', () => leave()); }
 function pauseMenu() {
   if (screen.innerHTML && playing) { screen.innerHTML = ''; return; } if (!playing) return; keys.clear();
-  show(`<h2>${host || guest ? 'Меню (игра не останавливается)' : 'Пауза'}</h2>${host ? `<p>Код комнаты</p><div class="code">${host.code}</div>` : ''}<button id="go" class="main">Продолжить</button><button id="au">Обычная атака сама: ${opts.auto ? 'да' : 'нет'}</button><button id="mu">Звук: ${opts.mute ? 'выключен' : 'включён'}</button>${!host && !guest ? '<button id="ro">Открыть комнату для друзей</button>' : ''}<button id="ex">Выйти в лагерь</button><p class="err"></p><p>${isTouch ? 'Левая часть экрана — бег, кнопки справа — умения, рывок и зелья: красное лечит, синее даёт ману.' : 'WASD — бег, мышь — прицел, левая кнопка — атака, 1–4 — умения, правая кнопка — первое умение, пробел — рывок, Q — зелье здоровья, E — зелье маны, I — вещи, C — герой, T — таланты, K — умения.'}</p>`);
+  show(`<h2>${host || guest ? 'Меню (игра не останавливается)' : 'Пауза'}</h2>${host ? `<p>Код комнаты</p><div class="code">${host.code}</div>` : ''}<button id="go" class="main">Продолжить</button><button id="au">Обычная атака сама: ${opts.auto ? 'да' : 'нет'}</button><button id="mu">Звук: ${opts.mute ? 'выключен' : 'включён'}</button>${!host && !guest ? '<button id="ro">Открыть комнату для друзей</button>' : ''}<button id="ex">Выйти в лагерь</button><p class="err"></p><p>${isTouch ? 'Левая часть экрана — бег, кнопки справа — навыки, рывок и зелья: красное лечит, синее даёт ману.' : 'WASD — бег, мышь — прицел, левая кнопка — атака, 1–4 — навыки, M — карта, правая кнопка — первое умение, пробел — рывок, Q — зелье здоровья, E — зелье маны, I — вещи, C — герой, T — таланты, K — умения.'}</p>`);
   on('#go', () => { screen.innerHTML = ''; }); on('#au', () => { opts.auto = !opts.auto; saveOpts(); screen.innerHTML = ''; pauseMenu(); }); on('#mu', () => { opts.mute = !opts.mute; saveOpts(); screen.innerHTML = ''; pauseMenu(); }); on('#ex', () => leave());
   on('#ro', async (e) => { e.target.disabled = true; try { await openRoom(); screen.innerHTML = ''; pauseMenu(); } catch (x) { e.target.disabled = false; screen.querySelector('.err').textContent = x.message; } });
 }
+let fresh = false; // скачана новая версия, ждём удобного момента
 let invite = (new URLSearchParams(location.search).get('r') || '').toUpperCase().slice(0, 5); if (invite) history.replaceState(null, '', location.pathname);
 title();
 if (location.hostname === 'localhost') window.__g = { view, me, opts, get sim() { return sim; }, get hero() { return hero; }, changed, take, get guests() { return guests; } }; // для проверок на своём компьютере
-else if ('serviceWorker' in navigator) { const reg = (n) => navigator.serviceWorker.register('sw.js').catch(() => n && setTimeout(reg, 3000, n - 1)); reg(5); } // связь с GitHub бывает неустойчивой
+else if ('serviceWorker' in navigator) { const sw = navigator.serviceWorker, had = !!sw.controller;
+  // Новая версия скачалась: вне боя сразу перезагружаемся, в бою ждём выхода в лагерь
+  sw.addEventListener('controllerchange', () => { if (!had || fresh) return; fresh = true; if (playing || host || guest || $('#nm') || $('#tx')) toast('Вышла новая версия. Она включится, когда выйдете в лагерь'); else location.reload(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sw.getRegistration().then((q) => q?.update()).catch(() => {}); }); // свёрнутая игра на айфоне сама не обновляется
+  const reg = (n) => sw.register('sw.js', { updateViaCache: 'none' }).catch(() => n && setTimeout(reg, 3000, n - 1)); reg(5); } // связь с GitHub бывает неустойчивой

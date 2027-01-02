@@ -6,7 +6,7 @@ import * as H from '../js/hero.js';
 import { makeMap, field, solid, T } from '../js/map.js';
 import { Sim } from '../js/sim.js';
 
-const info = (h) => ({ name: h.name, cls: h.cls, level: h.level, s: H.derive(h), slots: h.slots, runes: h.runes });
+const info = (h) => ({ name: h.name, cls: h.cls, level: h.level, s: H.derive(h), slots: h.slots, runes: h.runes, sk: h.sk });
 const run = (s, sec) => { const ev = []; for (let i = 0; i < sec * 60; i++) { s.step(1 / 60); ev.push(...s.drain().ev); } return ev; };
 
 test('дерево: до каждого таланта можно дойти, бонусы известны', () => {
@@ -26,7 +26,7 @@ test('карта: одинаковая для одного seed, конец и �
 });
 test('бой: каждое умение с каждой руной наносит урон или даёт усиление', () => {
   for (const c in CLASSES) for (const id of CLASSES[c].skills) for (const rune of [undefined, 0, 1, 2]) {
-    const h = H.newHero('Т', c); h.level = 30; h.slots = [id, null, null, null]; if (rune !== undefined) h.runes[id] = rune;
+    const h = H.newHero('Т', c); h.level = 30; h.sk[id] = 1; h.slots = [id, null, null, null]; if (rune !== undefined) h.runes[id] = rune;
     const s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id);
     const p = s.addPlayer('a', info(h)); p.res = p.s.resMax; p.inv = 99; const e = s.spawn('zombie', p.x + (id === 'trap' ? 20 : 60), p.y, { awake: true }); e.hp = e.mh = 1e7; e.sp = 0; s.input('a', { x: p.x, y: p.y, ax: e.x, ay: e.y }); s.cast('a', 0); const buffed = Object.keys(p.buffs).length; run(s, 3);
     assert.ok(e.hp < 1e7 || buffed, `${id} ${rune}`);
@@ -80,7 +80,7 @@ test('сила даёт здоровье, ловкость — скорость 
   const [w, m, r] = ['warrior', 'mage', 'ranger'].map((c) => H.sheetAttack(H.newHero('Т', c))); assert.ok(w.hit > r.hit && r.hit > m.hit); assert.ok(r.rate > w.rate && w.rate > m.rate); assert.equal(H.derive(H.newHero('Т', 'mage')).critm, 1.5); assert.deepEqual([1, 4, 5, 7, 10].map(hasSmith), [false, false, true, false, true]);
 });
 test('удары не дают ману, посох бьёт вблизи, зелье возвращает половину запаса', () => {
-  for (const c in CLASSES) { const s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(H.newHero('Т', c))), e = s.spawn('zombie', p.x + 50, p.y, { awake: true }); e.hp = e.mh = 1e6; p.ax = e.x; p.ay = e.y; p.res = 0; s.strike(p); if (c === 'mage') { assert.ok(e.hp < 1e6); assert.equal(s.projs.size, 0); } for (const q of s.projs.values()) s.hit(e, q.a); assert.ok(e.hp < 1e6); assert.equal(p.res, 0); s.manaPotion('a'); assert.equal(p.res, p.s.resMax / 2); }
+  for (const c in CLASSES) { const s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', info(H.newHero('Т', c))), e = s.spawn('zombie', p.x + 50, p.y, { awake: true }); e.hp = e.mh = 1e6; p.ax = e.x; p.ay = e.y; p.res = 0; s.strike(p); if (c === 'mage') { assert.ok(e.hp < 1e6); assert.equal(s.projs.size, 0); } for (const q of s.projs.values()) s.hit(e, q.a); assert.ok(e.hp < 1e6); assert.equal(p.res, 0); p.s.resRegen = 0; p.atk = false; s.manaPotion('a'); run(s, 1); s.manaPotion('a'); run(s, 4); assert.ok(Math.abs(p.res - p.s.resMax / 2) < p.s.resMax * .02, `${p.res} ${p.s.resMax}`); }
 });
 // ───── первый акт
 import { LEVELS, TALES } from '../js/story.js';
@@ -115,4 +115,29 @@ test('крюк палача подтягивает героя, щит закры
 test('гибель у босса возвращает к стоянке перед ним, бой начинается заново', () => {
   const { s, p } = solo(5), b = s.boss; p.x = b.x - 150; p.y = b.y + 60; run(s, 2); b.hp = b.mh * .3; run(s, 1); assert.equal(b.phase, 1); p.inv = 0; p.s.dodge = 0; s.hurt(p, 1e9, 'cold'); run(s, 3.3);
   assert.ok(!p.down); assert.ok(Math.hypot(p.x - s.map.check[0], p.y - s.map.check[1]) < 60); assert.equal(b.hp, b.mh); assert.equal(b.phase, 0); assert.ok(s.props.every((o) => o.k !== 'urn' || !o.open)); assert.ok(![...s.enemies.values()].some((e) => e.minion));
+});
+// ───── навыки, вещи по классам, зелья, стрелы
+import { BRANCHES, RANK, QUIVER, POTION, APP } from '../js/data.js';
+import { helpFor, STAT_HELP, STAT_NAME } from '../js/help.js';
+test('навыки: очко за уровень, урон и цена растут с уровнем, ветка держит порядок', () => {
+  for (const c in CLASSES) {
+    const all = BRANCHES[c].flatMap(([, s]) => s); assert.deepEqual([...all].sort(), [...CLASSES[c].skills].sort()); const h = H.newHero('Т', c); assert.equal(H.skillPts(h), 0);
+    h.level = 30; for (const [, [a, b], [m]] of BRANCHES[c]) { delete h.sk[a]; assert.ok(H.learnBlock(h, b)); assert.ok(H.learnBlock(h, m)); assert.ok(H.learn(h, a)); const one = H.skillAt(h, a); for (let i = 0; i < 3; i++) H.learn(h, a); const four = H.skillAt(h, a); assert.ok(four.cost > one.cost); if (one.mul) assert.ok(four.mul > one.mul); assert.ok(H.learn(h, b)); assert.ok(H.learn(h, m)); }
+    assert.ok(h.slots.every(Boolean)); assert.deepEqual(H.validHero(JSON.parse(JSON.stringify(h))).sk, h.sk); H.resetSkills(h); assert.equal(H.skillPts(h), 29); assert.deepEqual(h.slots.filter(Boolean), [CLASSES[c].skills[0]]);
+    h.level = 3; while (H.learn(h, CLASSES[c].skills[0])); assert.equal(h.sk[CLASSES[c].skills[0]], 3);
+  }
+});
+test('старый герой: навыки и зелья появляются, чужие прибавки на вещах заменяются один раз', () => {
+  const h = H.newHero('Т', 'ranger'); h.level = 9; h.slots = ['multi', 'rain', 'glaive', 'trap']; delete h.sk; delete h.pots; delete h.arrows; h.eq.weapon = { id: 'a', slot: 'weapon', il: 3, rar: 1, up: 0, w: 12, n: 'Лук ночи', m: { melee: .1, proj: .1 } }; h.bag = [{ id: 'b', slot: 'helm', il: 3, rar: 1, up: 0, a: 9, n: 'Венец охоты', m: { crit: .02 } }];
+  const v = H.validHero(JSON.parse(JSON.stringify(h))); assert.deepEqual(v.sk, { multi: 1, rain: 1, glaive: 1, trap: 1 }); assert.equal(H.skillPts(v), 5); assert.deepEqual(v.slots, h.slots); assert.deepEqual(v.pots, { hp: 3, mp: 3 }); assert.equal(v.arrows, QUIVER.max); assert.deepEqual(v.eq.weapon.m, { proj: .2 }); assert.ok(H.GEAR.ranger.helm.some((n) => v.bag[0].n === `${n} охоты`), v.bag[0].n); assert.deepEqual(H.validHero(JSON.parse(JSON.stringify(v))), v);
+});
+test('вещи своего класса: лук без ближнего боя, у мага ткань', () => {
+  for (let i = 0; i < 3000; i++) { const r = H.rollItem(5, 2, 'ranger'), m = H.rollItem(5, 2, 'mage'), w = H.rollItem(5, 2, 'warrior'); assert.ok(!r.m.melee && !m.m.melee && !m.m.aspd && !w.m.proj); if (m.slot === 'helm') assert.ok(H.GEAR.mage.helm.some((n) => m.n.startsWith(n))); }
+});
+test('стрелы кончаются: дальше бой ножом, находка возвращает стрельбу', () => {
+  const s = new Sim(makeMap(42, 6)); for (const e of [...s.enemies.values()]) if (!e.boss) s.enemies.delete(e.id); const p = s.addPlayer('a', { ...info(H.newHero('Т', 'ranger')), arr: 4 }), e = s.spawn('zombie', p.x + 50, p.y, { awake: true }); e.hp = e.mh = 1e6; e.sp = 0; p.inv = 1e9; p.ax = e.x; p.ay = e.y; s.cast('a', 0); assert.equal(p.arr, 1); p.cds = {}; const res = p.res; s.cast('a', 0); assert.equal(p.res, res); s.projs.clear(); s.strike(p); assert.equal(p.arr, 0); assert.equal(s.projs.size, 1); s.projs.clear(); const hp = e.hp; s.strike(p); assert.equal(s.projs.size, 0); assert.ok(e.hp < hp); s.arrows('a', 500); assert.equal(p.arr, QUIVER.max); assert.equal(s.snap('a').me.arr, QUIVER.max);
+});
+test('подсказки есть у всех показателей, версия сайта и игры совпадает', () => {
+  for (const k in STATS) assert.ok(STAT_HELP[k] && STAT_NAME[k], k); for (const c in CLASSES) { const h = H.newHero('Т', c); for (const k of ['hit', 'rate', 'crit', 'critm', 'hp', 'armor', 'mana', 'dodge', 'regen', 'manaR', 'res', 'dot', 'aoe', 'cdr', 'ms', 'leech', 'mf', 'd_dmg', 'd_fire', ...Object.keys(STATS).map((x) => 's:' + x)]) { const x = helpFor(h, k); assert.ok(x.t && x.d && x.rows.length, k); assert.ok(!/undefined|NaN/.test(JSON.stringify(x)), k); } }
+  const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8'); assert.ok(sw.includes(`'bezdna-${APP}'`)); assert.ok(POTION.max > 0);
 });

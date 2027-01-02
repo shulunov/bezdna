@@ -2,7 +2,7 @@
 export const ACTS = { 1: 'Пробуждение мёртвых' };
 // sky: погода и свет; kinds: кто водится и как часто; goal.k: ambush — засада в конце, altars — разрушить алтари, boss — победить босса
 export const LEVELS = {
-  1: { act: 1, dmg: 1.7, n: 'Заброшенное кладбище', where: 'поверхность', open: 1, sky: { fog: 1, dark: .66 }, kinds: { zombie: 9, rotter: 2, crawler: 4 }, bury: .6,
+  1: { act: 1, dmg: 1.45, n: 'Заброшенное кладбище', where: 'поверхность', open: 1, sky: { fog: 1, dark: .66 }, kinds: { zombie: 9, rotter: 2, crawler: 4 }, bury: .6,
     goal: { k: 'ambush', t: 'Найдите пропавший отряд у дальних ворот', waves: [['zombie', 'zombie', 'zombie', 'zombie', 'crawler', 'crawler', 'crawler'], ['rotter', 'rotter', 'zombie', 'zombie', 'zombie', 'crawler', 'crawler']] }, tale: 'guards' },
   2: { act: 1, dmg: 1.55, n: 'Аллея мёртвых', where: 'поверхность', open: 1, sky: { rain: 1, flash: 1, dark: .68 }, kinds: { zombie: 6, skel: 6, archer: 4, infected: 3 }, bury: .35,
     goal: { k: 'ambush', t: 'Идите по следам лучницы', ghost: 'eyra', waves: [['zombie', 'zombie', 'skel', 'skel', 'infected', 'archer'], ['skel', 'skel', 'skel', 'archer', 'archer', 'infected', 'rotter']] }, tale: 'archer' },

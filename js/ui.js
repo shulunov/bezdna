@@ -1,8 +1,9 @@
 // Окна: снаряжение, таланты, умения. Меняют героя и зовут app.changed().
-import { CLASSES, SKILLS, POWERS, xpNeed, MAX_LEVEL, ATTR, MAIN_DMG, SMITH_EVERY } from './data.js';
+import { CLASSES, SKILLS, POWERS, xpNeed, MAX_LEVEL, ATTR, MAIN_DMG, SMITH_EVERY, STATS, BRANCHES, RANK, POTION, QUIVER, describe } from './data.js';
 import { NODES, START, nodeText, pathTo, canRefund } from './tree.js';
-import { SLOTS, SLOT_ICON, RARITY, BAG, itemLines, itemScore, sellPrice, upPrice, derive, sheetAttack, points, attrPoints, autoAttr, skillCost, skillOpen, runeOpen, MAX_UP } from './hero.js';
+import { SLOTS, SLOT_ICON, RARITY, BAG, itemScore, sellPrice, upPrice, derive, sheetAttack, points, attrPoints, autoAttr, skillOpen, runeOpen, MAX_UP, GEAR, GROW, MASTERY, upMul, rank, skillPts, learnBlock, learn, resetSkills, skillAt, skillHit } from './hero.js';
 import { RUNE_LEVELS } from './data.js';
+import { helpFor, STAT_HELP } from './help.js';
 import { icon } from './sprites.js';
 import { whenFree } from './tap.js';
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -11,30 +12,35 @@ let app, tab = null, sel = null;
 export const isOpen = () => tab !== null;
 export function initUI(a) { app = a; }
 export function openPanel(t) { tab = tab === t ? null : t; sel = null; const p = $('#panel'); if (p.hidden) prev = null; p.hidden = !tab; if (!tab) { p.innerHTML = ''; app.closed(); return; }
-  p.innerHTML = `<nav id="tabs">${[['items', 'Вещи'], ['hero', 'Герой'], ['tree', 'Таланты'], ['skills', 'Умения']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}<button class="x" aria-label="Закрыть">✕</button></nav><div id="sum" hidden></div><div id="body" class="${tab === 'tree' ? 'tree' : ''}"></div>`;
+  p.innerHTML = `<nav id="tabs">${[['items', 'Вещи'], ['hero', 'Герой'], ['tree', 'Таланты'], ['skills', 'Навыки']].map(([k, n]) => `<button data-t="${k}" class="${k === tab ? 'on' : ''}">${n}</button>`).join('')}<button class="x" aria-label="Закрыть">✕</button></nav><div id="sum" hidden></div><div id="body" class="${tab === 'tree' ? 'tree' : ''}"></div><button id="tip" hidden></button>`;
+  p.onclick = (e) => { const b = e.target.closest('[data-q]'); if (b) tip(b.dataset.q); }; $('#tip').onclick = () => { $('#tip').hidden = true; };
   p.querySelectorAll('[data-t]').forEach((b) => b.onclick = () => { if (b.dataset.t !== tab) openPanel(b.dataset.t); }); $('.x', p).onclick = closePanel; refresh(); }
 export function closePanel() { if (tab) openPanel(tab); }
 export const refresh = () => whenFree(draw);
 function draw() { if (tab === 'items') itemsTab(); if (tab === 'hero') heroTab(); if (tab === 'tree') treeTab(); if (tab === 'skills') skillsTab(); }
 
+// Подсказка: что значит показатель и из чего он сложился
+function tip(k) { const x = helpFor(app.hero, k), e = $('#tip'); e.hidden = false; e.innerHTML = `<b>${esc(x.t)}</b><span>${esc(x.d)}</span><dl>${x.rows.map(([n, v]) => `<dt>${esc(n)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><small>Коснитесь, чтобы закрыть</small>`; }
+
 // ───── снаряжение
 const fine = (v) => `${+(v * 100).toFixed(2)}%`.replace('.', ',');
 const dec = (v) => String(v).replace('.', ',');
 function attrBlock(h, s) {
-  const c = CLASSES[h.cls], n = attrPoints(h), per = (k) => [k === c.main && `урон обычной атаки +${fine(MAIN_DMG)}`, k === 'str' && `здоровье +${ATTR.str.hp} и +${dec(ATTR.str.regen)} в секунду`, k === 'dex' && `скорость обычной атаки +${fine(ATTR.dex.aspd)}, броня +${dec(ATTR.dex.armor)}`, k === 'int' && `мана +${ATTR.int.mana} и +${dec(ATTR.int.regen)} в секунду`].filter(Boolean).join(', ');
+  const c = CLASSES[h.cls], n = attrPoints(h), per = (k) => [k === c.main && `урон обычной атаки +${fine(MAIN_DMG)}`, k === 'str' && `здоровье +${ATTR.str.hp} и +${dec(ATTR.str.regen)} в секунду`, k === 'dex' && `скорость обычной атаки +${fine(ATTR.dex.aspd)}, броня +${dec(ATTR.dex.armor)}, перезарядка навыков быстрее на ${fine(ATTR.dex.cdr)}`, k === 'int' && `мана +${ATTR.int.mana} и +${dec(ATTR.int.regen)} в секунду`].filter(Boolean).join(', ');
   return `<h3>Очков характеристик: ${n}</h3><div class="attrs">${Object.keys(ATTR).map((k) => `<div class="${k === c.main ? 'main' : ''}"><span><b>${ATTR[k].n} ${s.at[k]}</b><small>За очко: ${per(k)}</small></span><button data-p="${k}" ${n > 0 ? '' : 'disabled'} aria-label="${ATTR[k].n}: добавить очко">+</button></div>`).join('')}</div><div class="row" style="margin:9px 0 20px"><button data-p="auto" ${n > 0 ? '' : 'disabled'}>Раздать за меня</button><button data-p="reset" ${Object.values(h.attr).some(Boolean) ? '' : 'disabled'}>Сбросить</button></div>`;
 }
-const slotIcon = (k) => icon(k === 'weapon' ? { warrior: '🗡️', mage: '🪄', ranger: '🏹' }[app.hero.cls] : SLOT_ICON[k]);
+const slotIcon = (k) => icon({ weapon: { warrior: '🗡️', mage: '🪄', ranger: '🏹' }, helm: { mage: 'hat', ranger: 'hood' }, chest: { mage: 'robe', ranger: 'leather' } }[k]?.[app.hero.cls] || SLOT_ICON[k]);
+const lines = (it) => { const u = upMul(it), b = (k, t) => `<li><button class="q" data-q="${k}">${t}</button></li>`; return [it.w && b('hit', `Урон ${Math.round(it.w * u)}`), it.a && b('armor', `Броня ${Math.round(it.a * u)}`), ...Object.entries(it.m).map(([k, v]) => b('s:' + k, STATS[k](v * u)))].filter(Boolean).join(''); };
 const cell = (it, extra = '') => it ? `<button class="it ${sel === it.id ? 'sel' : ''}" data-i="${esc(it.id)}" style="--c:${RARITY[it.rar].c}" aria-label="${esc(it.n)}"><img src="${slotIcon(it.slot)}" alt="">${extra}${it.up ? `<s>+${it.up}</s>` : ''}</button>` : '';
-const card = (it, head) => `<div style="--c:${RARITY[it.rar].c}"><small>${head}</small><br><b>${esc(it.n)}${it.up ? ` +${it.up}` : ''}</b><br><small>${RARITY[it.rar].n}, ${SLOTS[it.slot].toLowerCase()}, уровень ${it.il}</small><ul>${itemLines(it).map((l) => `<li>${l}</li>`).join('')}${it.pw ? `<li class="pw">${POWERS[it.pw]}</li>` : ''}</ul></div>`;
+const card = (it, head) => `<div style="--c:${RARITY[it.rar].c}"><small>${head}</small><br><b>${esc(it.n)}${it.up ? ` +${it.up}` : ''}</b><br><small>${RARITY[it.rar].n}, ${SLOTS[it.slot].toLowerCase()}${it.a && GEAR[it.k] ? ` (${GEAR[it.k].t})` : ''}, уровень ${it.il}</small><ul>${lines(it)}${it.pw ? `<li class="pw">${POWERS[it.pw]}</li>` : ''}</ul></div>`;
 // ───── итоги героя: полоска вверху «Вещей» и «Героя», остальное списком на «Герое»
 const bonus = (v) => `${v < 0 ? '−' : '+'}${pct(Math.abs(v))}`, tenth = (v) => dec(v.toFixed(1)), hund = (v) => dec(v.toFixed(2));
 function totals(h) {
   const s = derive(h), t = s.t, { hit, rate } = sheetAttack(h);
   return {
-    main: [['hit', 'Урон удара', hit, num], ['rate', 'Атак в сек.', rate, hund], ['crit', 'Шанс крита', Math.min(1, s.crit), pct], ['critm', 'Урон крита', s.critm, pct], ['hp', 'Здоровье', s.maxHp, num], ['armor', 'Броня', s.armor, num], ['mana', 'Мана', s.resMax, num], ['dodge', 'Уклонение', s.dodge, pct]],
+    main: [['hit', 'Урон удара', hit, (v) => v < 100 ? tenth(v) : num(v)], ['rate', 'Атак в сек.', rate, hund], ['crit', 'Шанс крита', Math.min(1, s.crit), pct], ['critm', 'Урон крита', s.critm, pct], ['hp', 'Здоровье', s.maxHp, num], ['armor', 'Броня', s.armor, num], ['mana', 'Мана', s.resMax, num], ['dodge', 'Уклонение', s.dodge, pct]],
     dmg: [['dmg', 'Весь урон'], ['phys', 'Физический'], ['fire', 'Огонь'], ['cold', 'Холод'], ['light', 'Молния'], ['proj', 'Снаряды'], ['melee', 'Ближний бой'], ['area', 'По области']].map(([k, n]) => ['d_' + k, n, t[k], bonus]),
-    rest: [['regen', 'Здоровья в секунду', s.regen, tenth], ['manaR', 'Маны в секунду', s.resRegen, tenth], ['res', 'Защита от стихий', s.res, pct], ['dot', 'Урон горения и кровотечения', t.dot, bonus], ['aoe', 'Радиус умений', t.aoe, bonus], ['cdr', 'Восстановление умений', s.cdr, pct], ['ms', 'Скорость бега', s.speed / 185, pct], ['leech', 'Кража здоровья', t.leech, pct], ['mf', 'Поиск редкого', t.mf, bonus]],
+    rest: [['regen', 'Здоровья в секунду', s.regen, tenth], ['manaR', 'Маны в секунду', s.resRegen, tenth], ['res', 'Защита от стихий', s.res, pct], ['dot', 'Урон горения и кровотечения', t.dot, bonus], ['aoe', 'Радиус навыков', t.aoe, bonus], ['cdr', 'Восстановление навыков', s.cdr, pct], ['ms', 'Скорость бега', s.speed / 185, pct], ['leech', 'Кража здоровья', t.leech, pct], ['mf', 'Поиск редкого', t.mf, bonus]],
   };
 }
 // Что изменилось с прошлого раза: прибавка рядом с числом, гаснет через 3 секунды
@@ -49,14 +55,20 @@ const mark = ([k, , v, f]) => { const q = flash[k], age = q && performance.now()
 // next — тот же герой в выбранной вещи: показываем «было → станет»
 function sumBar(h, next) {
   const a = totals(h), b = next && totals(next); track(h, [...a.main, ...a.dmg, ...a.rest]);
-  const cell = (r, n) => `<div class="${r[2] || n?.[2] ? '' : 'zero'}"><small>${r[1]}</small><b>${r[3](r[2])}${n && n[3](n[2]) !== r[3](r[2]) ? `<i class="${n[2] < r[2] ? 'dn' : 'up'}">→${n[3](n[2])}</i>` : n ? '' : mark(r)}</b></div>`;
+  const cell = (r, n) => `<button data-q="${r[0]}" class="q ${r[2] || n?.[2] ? '' : 'zero'}"><small>${r[1]}</small><b>${r[3](r[2])}${n && n[3](n[2]) !== r[3](r[2]) ? `<i class="${n[2] < r[2] ? 'dn' : 'up'}">→${n[3](n[2])}</i>` : n ? '' : mark(r)}</b></button>`;
   const e = $('#sum'); e.hidden = false; e.innerHTML = ['main', 'dmg'].map((k) => `${k === 'dmg' ? '<h4>Прибавки к урону</h4>' : ''}<div class="${k}">${a[k].map((r, i) => cell(r, b?.[k][i])).join('')}</div>`).join('');
   return { a, b };
 }
 function heroTab() {
   const h = app.hero, b = $('#body'), top = b.scrollTop, { a } = sumBar(h);
-  b.innerHTML = `<div class="two-col"><section><h3>${esc(h.name)}, ${CLASSES[h.cls].n.toLowerCase()} ${h.level} уровня</h3>${attrBlock(h, derive(h))}</section><section><h3>Остальные показатели</h3><dl class="stats">${a.rest.map((r) => `<dt>${r[1]}</dt><dd>${mark(r)} ${r[3](r[2])}</dd>`).join('')}<dt>Опыт</dt><dd>${h.level >= MAX_LEVEL ? 'предел' : `${num(h.xp)} / ${num(xpNeed(h.level))}`}</dd><dt>Убито врагов</dt><dd>${num(h.kills)}</dd></dl></section></div>`; b.scrollTop = top;
+  b.innerHTML = `<div class="two-col"><section><h3>${esc(h.name)}, ${CLASSES[h.cls].n.toLowerCase()} ${h.level} уровня</h3>${attrBlock(h, derive(h))}</section><section><h3>Остальные показатели</h3><dl class="stats">${a.rest.map((r) => `<dt><button class="q" data-q="${r[0]}">${r[1]}</button></dt><dd>${mark(r)} ${r[3](r[2])}</dd>`).join('')}<dt>Опыт</dt><dd>${h.level >= MAX_LEVEL ? 'предел' : `${num(h.xp)} / ${num(xpNeed(h.level))}`}</dd><dt>Убито врагов</dt><dd>${num(h.kills)}</dd></dl><h3 style="margin-top:18px">Каждый новый уровень даёт</h3><p class="plain">3 очка характеристик, 1 очко таланта, 1 очко навыка. И сам по себе: здоровье +${GROW.hp}, мана +${GROW.mana}, броня +${GROW.armor}, здоровья в секунду +${dec(GROW.regen)}, весь урон +${fine(GROW.dmg)}.</p><p class="note">Коснитесь любого показателя, чтобы узнать, от чего он зависит.</p></section></div>`; b.scrollTop = top;
   b.querySelectorAll('[data-p]').forEach((e) => e.onclick = () => { const k = e.dataset.p; if (k === 'auto') autoAttr(h); else if (k === 'reset') for (const x in h.attr) h.attr[x] = 0; else if (attrPoints(h) > 0) h.attr[k]++; app.sound('up'); app.changed(); });
+}
+// Зелья и стрелы у торговца
+const needArr = (h) => Math.max(0, Math.ceil(QUIVER.max - h.arrows));
+function shopBlock(h) {
+  const d = app.depth, pr = POTION.price(d), b = (k, img, n, have, max, price, off) => `<button data-b="${k}" ${off || have >= max || h.gold < price ? 'disabled' : ''}><img src="${icon(img)}" alt=""><span>${n}<small>${Math.floor(have)} из ${max}${have >= max ? '' : `, ${num(price)} золота`}</small></span></button>`, n = needArr(h);
+  return `<h3 style="margin-top:16px">Купить у торговца</h3><div class="buy">${b('hp', 'potion', 'Зелье здоровья', h.pots.hp, POTION.max, pr)}${b('mp', 'mpotion', 'Зелье маны', h.pots.mp, POTION.max, pr)}${h.cls === 'ranger' ? b('arr', 'quiver', 'Полный колчан', h.arrows, QUIVER.max, QUIVER.price(d, n)) : ''}</div><p class="plain">Зелье возвращает ${POTION.hp * 100}% запаса: ${POTION.now * 100}% сразу, остальное за ${POTION.sec} секунды. Сами зелья не пополняются: их покупают, находят у врагов и в сундуках.</p>`;
 }
 function itemsTab() {
   const h = app.hero, b = $('#body'), shop = app.shop, smith = app.smith, top = b.scrollTop, worn = Object.values(h.eq).find((i) => i?.id === sel), it = worn || h.bag.find((i) => i.id === sel), cur = it && h.eq[it.slot], junk = h.bag.filter((i) => i.rar < 2 && !(itemScore(i, h.cls) > itemScore(h.eq[i.slot], h.cls)));
@@ -65,9 +77,10 @@ function itemsTab() {
   <section><h3>Сумка ${h.bag.length} из ${BAG}, золото ${num(h.gold)}</h3><div class="cells">${h.bag.map((i) => cell(i, itemScore(i, h.cls) > itemScore(h.eq[i.slot], h.cls) * 1.02 ? '<u>▲</u>' : '')).join('') || '<p style="grid-column:1/-1;margin:0;color:var(--mut)">Пусто. Вещи падают с врагов и лежат в сундуках.</p>'}</div>
   ${it ? `<div class="det" style="--c:${RARITY[it.rar].c}"><div class="two">${card(it, worn ? 'Надето' : 'В сумке')}${!worn && cur ? card(cur, 'Сейчас надето') : ''}</div>${more.length ? `<ul class="more">${more.map(([r, n]) => `<li>${r[1]}: ${r[3](r[2])} <i class="${n[2] < r[2] ? 'dn' : 'up'}">→ ${n[3](n[2])}</i></li>`).join('')}</ul>` : ''}<div class="row">${worn ? '' : '<button class="main" data-a="wear">Надеть</button>'}${smith ? `<button data-a="up" ${it.up >= MAX_UP || h.gold < upPrice(it) ? 'disabled' : ''}>${it.up >= MAX_UP ? 'Улучшено до предела' : `Улучшить за ${num(upPrice(it))}`}</button>` : ''}${worn || !shop ? '' : `<button data-a="sell">Продать за ${num(sellPrice(it))}</button>`}</div></div>` : ''}
   <div class="row" style="margin-top:12px">${shop ? `<button data-a="junk" ${junk.length ? '' : 'disabled'}>Продать хлам${junk.length ? ` (${junk.length}) за ${num(junk.reduce((x, i) => x + sellPrice(i), 0))}` : ''}</button>` : ''}<button data-a="auto">Не подбирать: ${['беру всё', 'обычные', 'обычные и магические'][app.opts.junk]}</button></div>
-  <p class="note">${shop ? '' : 'Продать вещи можно торговцу в начальной комнате глубины. '}${smith ? 'Кузнец рядом: выберите вещь, чтобы улучшить.' : `Улучшает вещи кузнец. Он стоит рядом с торговцем на каждой ${SMITH_EVERY}-й глубине: ${[1, 2, 3].map((i) => i * SMITH_EVERY).join(', ')} и дальше.`}</p></section></div>`;
+  ${shop ? shopBlock(h) : ''}<p class="note">${shop ? '' : 'Продать вещи можно торговцу в начальной комнате глубины. '}${smith ? 'Кузнец рядом: выберите вещь, чтобы улучшить.' : `Улучшает вещи кузнец. Он стоит рядом с торговцем на каждой ${SMITH_EVERY}-й глубине: ${[1, 2, 3].map((i) => i * SMITH_EVERY).join(', ')} и дальше.`}</p></section></div>`;
   b.scrollTop = top; const wear = (i) => { h.bag = h.bag.filter((x) => x !== i); if (h.eq[i.slot]) h.bag.push(h.eq[i.slot]); h.eq[i.slot] = i; app.sound('wear'); };
   b.querySelectorAll('[data-i]').forEach((e) => { e.onclick = () => { sel = e.dataset.i; itemsTab(); }; e.ondblclick = () => { const i = h.bag.find((x) => x.id === e.dataset.i); if (i) { wear(i); app.changed(); } }; });
+  b.querySelectorAll('[data-b]').forEach((e) => e.onclick = () => { const k = e.dataset.b, n = needArr(h), price = k === 'arr' ? QUIVER.price(app.depth, n) : POTION.price(app.depth); if (!app.shop || h.gold < price) return; if (k === 'arr') { if (!n) return; app.giveArrows(n); } else { if (h.pots[k] >= POTION.max) return; h.pots[k]++; } h.gold -= price; app.sound('gold'); app.changed(); });
   b.querySelectorAll('[data-a]').forEach((e) => e.onclick = () => {
     const a = e.dataset.a; if (['sell', 'junk'].includes(a) && !app.shop || a === 'up' && !app.smith) { itemsTab(); return; }
     if (a === 'wear') wear(it); if (a === 'up') { h.gold -= upPrice(it); it.up++; app.sound('up'); } if (a === 'sell') { h.gold += sellPrice(it); h.bag = h.bag.filter((x) => x !== it); sel = null; } if (a === 'junk') { h.gold += junk.reduce((x, i) => x + sellPrice(i), 0); h.bag = h.bag.filter((i) => !junk.includes(i)); sel = null; }
@@ -75,12 +88,28 @@ function itemsTab() {
     app.changed();
   });
 }
-// ───── умения
+// ───── навыки: три ветки, в каждой два навыка и мастерство
+let pickS = null;
+const CAST = { spin: 'за удар', proj: 'за попадание', zone: 'за стрелу', aura: 'за удар', chain: 'каждой цели' };
 function skillsTab() {
-  const h = app.hero, c = CLASSES[h.cls], b = $('#body'), top = b.scrollTop;
-  b.innerHTML = `<div class="skl">${c.skills.map((id) => { const s = SKILLS[id], open = skillOpen(h, id); return `<article class="skc ${open ? '' : 'lock'}"><header><img src="${icon(s.ic)}" alt=""><div><h3 style="margin:0">${s.n}</h3><p>${open ? `${s.cost ? `Мана ${skillCost(s.cost, h.level)}` : 'Без затрат'}, перезарядка ${s.cd} с` : `Откроется на ${s.lvl} уровне`}</p></div></header><p>${s.d}</p>
-  <div class="slots">Кнопка ${[0, 1, 2, 3].map((i) => `<button class="slot ${h.slots[i] === id ? 'on' : ''}" data-s="${id}" data-n="${i}" ${open ? '' : 'disabled'}>${i + 1}</button>`).join('')}</div>${s.runes.map((r, i) => `<button class="rune ${h.runes[id] === i ? 'on' : ''}" data-s="${id}" data-r="${i}" ${runeOpen(h, id, i) ? '' : 'disabled'}>${r.n}<small>${r.d}${runeOpen(h, id, i) ? '' : `. С ${s.lvl + RUNE_LEVELS[i]} уровня`}</small></button>`).join('')}</article>`; }).join('')}</div>`; b.scrollTop = top;
+  const h = app.hero, b = $('#body'), top = b.scrollTop, tree = BRANCHES[h.cls], ids = tree.flatMap(([, s, [m]]) => [...s, m]), id = ids.includes(pickS) ? pickS : pickS = ids[0]; $('#sum').hidden = true;
+  const node = (x) => { const s = SKILLS[x], m = MASTERY[x], r = rank(h, x), why = learnBlock(h, x); return `<button class="nd ${r ? 'has' : ''} ${why ? '' : 'can'} ${x === id ? 'sel' : ''}" data-k="${x}" aria-label="${(s || m).n}, уровень ${r}"><span class="ic"><img src="${icon(s ? s.ic : '✨')}" alt=""><em>${r}</em></span>${(s || m).n}</button>`; };
+  b.innerHTML = `<div class="sktop"><b>Очков навыков: ${skillPts(h)}</b><button data-x="reset" ${Object.values(h.sk).reduce((x, y) => x + y, 0) > 1 ? '' : 'disabled'}>Сбросить</button></div>
+  <div class="branches">${tree.map(([n, s, [m]]) => `<section><h3>${n}</h3>${[...s, m].map(node).join('<i></i>')}</section>`).join('')}</div>${skillCard(h, id)}`; b.scrollTop = top;
+  b.querySelectorAll('[data-k]').forEach((e) => e.onclick = () => { pickS = e.dataset.k; skillsTab(); });
+  b.querySelectorAll('[data-x]').forEach((e) => e.onclick = () => { if (e.dataset.x === 'reset') resetSkills(h); else if (!learn(h, id)) return; app.sound('up'); app.changed(); });
   b.querySelectorAll('[data-s]').forEach((e) => e.onclick = () => { const { s, n, r } = e.dataset; if (r !== undefined) { if (h.runes[s] === +r) delete h.runes[s]; else h.runes[s] = +r; } else { const old = h.slots.indexOf(s); if (old === +n) h.slots[old] = null; else { if (old >= 0) h.slots[old] = h.slots[+n]; h.slots[+n] = s; } } app.changed(); });
+}
+function skillCard(h, id) {
+  const s = SKILLS[id], m = MASTERY[id], r = rank(h, id), why = learnBlock(h, id), max = s ? RANK.max : RANK.mmax, go = `<button class="main" data-x="learn" ${why ? 'disabled' : ''}>${r ? 'Поднять уровень' : 'Изучить'}</button>${why ? `<p class="note">${why}</p>` : ''}`;
+  const rows = (l) => `<table><tr><th></th><th>${r ? `Уровень ${r}` : 'Сейчас'}</th><th>${r < max ? `Уровень ${r + 1}` : ''}</th></tr>${l.map(([n, a, c]) => `<tr><td>${n}</td><td>${r ? a : '—'}</td><td class="${a === c ? '' : 'nx'}">${r < max ? c : ''}</td></tr>`).join('')}</table>`;
+  if (m) { const mul = (n) => describe(Object.fromEntries(Object.entries(m.m).map(([k, v]) => [k, v * n]))), a = mul(Math.max(1, r)), c = mul(r + 1); return `<article class="skc"><header><img src="${icon('✨')}" alt=""><div><h3>${m.n}</h3><p>Действует всегда, маны не требует. Уровень ${r} из ${max}</p></div></header>${rows(a.map((x, i) => [`Прибавка${a.length > 1 ? ` ${i + 1}` : ''}`, x, c[i]]))}${go}</article>`; }
+  const a = skillAt(h, id), c = skillAt(h, id, r ? 1 : 0), pair = BRANCHES[h.cls].find(([, x]) => x.includes(id))[1].find((x) => x !== id), list = [];
+  if (a.mul) list.push([`Урон ${CAST[a.kind] || ''}`, num(skillHit(h, id)), num(skillHit(h, id, r ? 1 : 0))]); a.buffs?.forEach((x, i) => { if (x[0] !== 'projN') list.push(['Усиление', STATS[x[0]](x[1]), STATS[x[0]](c.buffs[i][1])]); }); if (a.heal) list.push(['Лечение', pct(a.heal), pct(c.heal)]);
+  list.push(['Стоит маны', num(a.cost), num(c.cost)]); if (a.ar) list.push(['Тратит стрел', a.ar, a.ar]); list.push(['Перезарядка', `${dec((a.cd / derive(h).cdr).toFixed(1))} с`, `${dec((c.cd / derive(h).cdr).toFixed(1))} с`]);
+  return `<article class="skc"><header><img src="${icon(s.ic)}" alt=""><div><h3>${s.n}</h3><p>${s.d}. Уровень ${r} из ${max}</p></div></header>${rows(list)}${go}
+  <p>Урон зависит от оружия, уровня навыка и прибавок к урону. ${a.mul ? `Каждый уровень навыка «${SKILLS[pair].n}» добавляет сюда ещё ${RANK.syn * 100}% урона.` : ''}</p>
+  ${r ? `<div class="slots">Кнопка ${[0, 1, 2, 3].map((i) => `<button class="slot ${h.slots[i] === id ? 'on' : ''}" data-s="${id}" data-n="${i}">${i + 1}</button>`).join('')}</div>` : ''}<p>Руна меняет навык. Одновременно работает одна:</p>${s.runes.map((x, i) => `<button class="rune ${h.runes[id] === i ? 'on' : ''}" data-s="${id}" data-r="${i}" ${runeOpen(h, id, i) ? '' : 'disabled'}>${x.n}<small>${x.d}${runeOpen(h, id, i) ? '' : `. С ${s.lvl + RUNE_LEVELS[i]} уровня героя`}</small></button>`).join('')}</article>`;
 }
 // ───── дерево талантов
 let cam = null, hover = null, picked = null, query = '';
@@ -106,7 +135,7 @@ function toggle(id) { const h = app.hero; if (h.talents.includes(id)) { if (!can
 function info() {
   const id = picked || hover, el = $('#tinfo'); if (!el) return; el.hidden = !id; if (!id) return; const h = app.hero, n = NODES[id], has = h.talents.includes(id), p = has || n.t === 'start' ? [] : pathTo(h.cls, h.talents, id), can = p && p.length <= points(h);
   const kind = { small: 'Малый талант', notable: 'Значимый талант', passive: 'Пассивный навык', key: 'Краеугольный камень', start: 'Начало пути' }[n.t], ref = has && canRefund(h.cls, h.talents, id);
-  el.innerHTML = `<div><b style="color:${n.c}">${n.n}</b><br><small style="color:var(--mut)">${kind}</small></div>${nodeText(n).map((t) => `<p>${t}</p>`).join('')}${n.t === 'start' ? '' : has ? (ref ? '' : '<p style="color:var(--mut)">Держит путь к другим талантам</p>') : !p ? '<p style="color:var(--mut)">Пути нет</p>' : `<p style="color:${can ? 'var(--gold)' : '#ff8a75'}">Нужно очков: ${p.length}</p>`}${picked && n.t !== 'start' ? `<button class="main" ${has ? (ref ? '' : 'disabled') : can ? '' : 'disabled'}>${has ? 'Вернуть очко' : p?.length > 1 ? 'Взять весь путь' : 'Взять'}</button>` : ''}`;
+  el.innerHTML = `<div><b style="color:${n.c}">${n.n}</b><br><small style="color:var(--mut)">${kind}</small></div>${nodeText(n).map((t) => `<p>${t}</p>`).join('')}${n.t === 'small' || n.t === 'notable' ? `<p style="color:var(--mut);font-size:13px">${Object.keys(n.m).map((k) => STAT_HELP[k]).join(' ')}</p>` : ''}${n.t === 'start' ? '' : has ? (ref ? '' : '<p style="color:var(--mut)">Держит путь к другим талантам</p>') : !p ? '<p style="color:var(--mut)">Пути нет</p>' : `<p style="color:${can ? 'var(--gold)' : '#ff8a75'}">Нужно очков: ${p.length}</p>`}${picked && n.t !== 'start' ? `<button class="main" ${has ? (ref ? '' : 'disabled') : can ? '' : 'disabled'}>${has ? 'Вернуть очко' : p?.length > 1 ? 'Взять весь путь' : 'Взять'}</button>` : ''}`;
   const b = $('button', el); if (b) b.onclick = () => toggle(id);
 }
 export function drawTree() {

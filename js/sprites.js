@@ -45,6 +45,11 @@ Object.assign(A, {
 Object.assign(A, {
   helm: [{ k: '#17111b', h: '#aeb4c2', H: '#747b8c', g: '#d9b04a', r: '#a93b2c' }, '....krr ....krr ..kkkkg .khhhhg khhhhhg khhhhhg khhHHHg khHkkkg khHkkkk khhHkkk khhhHkk kHhhhkk .kHhhk. ..kkkk.'],
   chest: [{ k: '#17111b', h: '#aeb4c2', H: '#747b8c', g: '#d9b04a' }, '.kkk... khhhkk. khhhhkk khHhhhh kkkhhhg ..khhhg ..khHHg ..khhhg ..khhHg ..kHHHg ..kgggg ..khhHk .khhHHk .kkkkkk'],
+  hat: [{ k: '#17111b', h: '#5a4bb0', H: '#3d3280', g: '#e2c04a' }, '....kkk ...kkhh ...khhh ..khhhh ..khhhH ..khhhg ..khhhh .khhhhH .khhhHH .kggggg .kggggg khhhhhh kHHHHHH kkkkkkk'],
+  hood: [{ k: '#17111b', h: '#5f7f43', H: '#41582f', d: '#1a1512', g: '#8a5a2e' }, '....kkk ...khhh ..khhhh ..khhHH .khhHdd .khHddd .khHddd .khHddd .khhHdd .khhHHd khhhhHH khhhhhg kHHHHHg kkkkkkk'],
+  robe: [{ k: '#17111b', h: '#5a4bb0', H: '#3d3280', g: '#e2c04a' }, '..kkkk. .khhhhk khhhhhg khHhhhg kkkhhhg ..khhhg ..kgggg ..khhhg .khhhhg .khhHhg .khhHhg khhHhhg kHHHHHg kkkkkkk'],
+  leather: [{ k: '#17111b', h: '#9a6a3c', H: '#6d4726', g: '#d8b98a' }, '.kkk... khhhkk. khhhhkk khHhhhh kkkhhgh ..khhhg ..khHgH ..khhhg ..kHHHH ..kgggg ..khhhH ..khHhH ..kHHHH ..kkkkk'],
+  quiver: [{ k: '#17111b', w: '#e8e2d4', h: '#9a6a3c', H: '#6d4726', g: '#d8b98a' }, '..kwkkw ..kwkkw ..kkwkw ..kkwkw .kgggggg .khhhhh .khHhhh .khHhhh .khHhhh .khHhhh .kggggg .khhhhh ..khhhh ..kkkkk'.replace('kgggggg', 'kggggg')],
   potion: [{ k: '#17111b', w: '#cfd8e6', r: '#d8392e', R: '#ff7a66', b: '#8a5a2e' }, '....kbb ....kbb ....kkk ....kww ....kww ...kwww ..kwwww .kwrrrr .krRrrr krRRrrr krRrrrr krrrrrr .krrrrr ..kkkkk'],
 });
 A.mpotion = [{ ...A.potion[0], r: '#3767d8', R: '#8db4ff' }, A.potion[1]];
